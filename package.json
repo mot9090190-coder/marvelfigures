@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "@fontsource/russo-one": "^6.0.0",
+    "prettier": "^3.10.3",
+    "socket.io": "^4.8.4",
+    "three": "^0.180.0"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}
