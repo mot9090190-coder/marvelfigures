@@ -64,7 +64,7 @@ function model(id) {
     w,
     h,
     d,
-    geo = new T.SphereGeometry(1, 32, 22),
+    geo = new T.SphereGeometry(1, 20, 14),
   ) {
     if (!mats.has(color))
       mats.set(
@@ -268,7 +268,7 @@ function render(now) {
   let w = canvas.clientWidth,
     h = canvas.clientHeight;
   if (!w || !h) return;
-  let ratio = Math.min(2, devicePixelRatio);
+  let ratio = Math.min(1.5, devicePixelRatio);
   if (
     canvas.width !== Math.floor(w * ratio) ||
     canvas.height !== Math.floor(h * ratio)

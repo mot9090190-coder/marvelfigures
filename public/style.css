@@ -141,7 +141,7 @@ button:disabled {
   margin: auto;
   background: #ee1325;
   padding: 0 0.11em 0.03em 0.04em;
-  font: bold 0.75em/.98 Arial;
+  font: bold 0.75em/0.98 Arial;
   letter-spacing: -0.085em;
   border: 0.05em solid white;
   transform: scaleY(1.18);
@@ -456,4 +456,35 @@ progress {
   .menu canvas {
     height: 42%;
   }
+}
+.box {
+  margin: 0 auto;
+  position: relative;
+  width: 22vh;
+  height: 31vh;
+  background-size: cover;
+  background-position: center;
+  border: 7px solid var(--t);
+  border-radius: 12px;
+  transform: rotate(-4deg);
+  box-shadow: 9px 5px #130829;
+}
+.box b,
+.box span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  padding: 6px;
+  background: #150731;
+  color: white;
+}
+.box span {
+  bottom: auto;
+  top: 8px;
+  left: 65%;
+  width: 58%;
+  background: #ffdf38;
+  color: #160e37;
+  transform: rotate(9deg);
 }

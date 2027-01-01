@@ -324,7 +324,7 @@ function collection(mode) {
     mode ? "town" : "menu",
   );
 }
-function inspect(id) {
+function inspect(id, boxed = false) {
   selected = id;
   let f = p.units[id] || fresh(id),
     owned = !!p.units[id],
@@ -401,10 +401,22 @@ function inspect(id) {
   screen(
     "solo",
     header("backlist") +
-      "<div class=space></div><div class=panel>" +
+      (boxed
+        ? '<div class="box" style="--t:' +
+          colors[cls(id)] +
+          ";background-image:url(" +
+          id +
+          '.webp)"><b>' +
+          names[id] +
+          "</b><span>" +
+          price(id) +
+          " A</span></div>"
+        : "<div class=space></div>") +
+      "<div class=panel>" +
+      btn(boxed ? "Фигурка" : "Упаковка", boxed ? "unbox" : "box") +
       html +
       "</div>",
-    [id],
+    boxed ? [] : [id],
   );
 }
 function grant(id) {
@@ -530,6 +542,12 @@ function go(key) {
       filter = key === "all" ? -1 : n;
     case "backlist":
       collection(shop);
+      break;
+    case "box":
+      inspect(selected, true);
+      break;
+    case "unbox":
+      inspect(selected);
       break;
     case "unit":
       inspect(n);
@@ -664,6 +682,7 @@ function localBattle() {
 function connect(code) {
   socket?.disconnect();
   socket = io();
+  socket.emit("join", code, p.squad);
   let side;
   page("Подключение", btn("Отмена", "exit"));
   socket.on("room", (c, i) => {
@@ -706,29 +725,55 @@ function battle() {
   );
   paint(-1);
 }
+function burst(side) {
+  for (let j = 0; j < 30; j++) {
+    const dot = document.createElement("i");
+    dot.style.cssText =
+      "position:absolute;pointer-events:none;top:47%;background:white;width:11px;height:11px;box-shadow:0 0 12px cyan;left:" +
+      (side ? 72 : 28) +
+      "%";
+    main.append(dot);
+    dot.animate(
+      [
+        { transform: "scale(1)" },
+        {
+          transform:
+            "translate(" +
+            Math.cos(j) * 125 +
+            "px," +
+            Math.sin(j) * 150 +
+            "px) rotate(245deg)",
+          opacity: 0,
+        },
+      ],
+      650,
+    ).onfinish = () => dot.remove();
+  }
+}
 function paint(winner) {
   if (winner >= 0) {
-    finish(winner === 0);
+    clearInterval(timer);
+    burst(1 - winner);
+    pop(1 - winner, "Нокаут!");
+    main.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    setTimeout(() => finish(winner === 0), 700);
     return;
   }
   let active = teams.map((t) => front(t).id);
   show("battle", active);
   teams.forEach((t, i) => {
     let f = front(t);
-    if (lastFront[i] && lastFront[i] !== f.id) pop(i, "✦ " + names[f.id]);
+    if (lastFront[i] && lastFront[i] !== f.id) {
+      if (!t.units.find((u) => u.id === lastFront[i]).hp) burst(i);
+      pop(i, "✦ " + names[f.id]);
+    }
     if (t.hit && lastHit[i] !== t.hit.at) {
       pop(i, t.hit.label);
       strike(1 - i);
       lastHit[i] = t.hit.at;
     }
     let node = $(i ? "#enemy" : "#own");
-    let bar = t.cast
-      ? '<progress class=cast max="' +
-        (t.cast.type === 1 ? 15 : 20) +
-        '" value="' +
-        (t.cast.type === 1 ? 15 - t.cast.left : t.cast.left) +
-        '"></progress>'
-      : '<progress max=100 value="' + t.power + '"></progress>';
+    let bar = "<progress></progress>";
     let html =
       "<div class=row>" +
       t.units
@@ -775,8 +820,20 @@ function paint(winner) {
           .join("") +
         "</div>";
     if (lastFront[i] !== f.id || node.dataset.status !== html) {
+      if (node.matches(":active")) return;
       node.dataset.status = html;
-      if (!node.matches(":active")) node.innerHTML = html;
+      node.innerHTML = html;
+    }
+    const gauge = node.querySelector("progress");
+    gauge.className = t.cast ? "cast" : "";
+    gauge.max = t.cast ? (t.cast.type === 1 ? 15 : 20) : 100;
+    gauge.value = t.cast
+      ? t.cast.type === 1
+        ? 15 - t.cast.left
+        : t.cast.left
+      : t.power;
+    if (!i && t.wait > 0 && !lastFront.length) {
+      pop(0, "В бой!");
     }
   });
   lastFront = active;
