@@ -1,4 +1,5 @@
 import * as T from "./three.module.js";
+import { wrapFigure } from "./packaging.mjs";
 import { cls } from "./core.mjs";
 const canvas = document.querySelector("canvas");
 let renderer;
@@ -128,7 +129,56 @@ const palettes = [
   [0x69a9ea, 0xfafaff],
   [0xbd1330, 0x21202b],
 ];
-function model(id) {
+// Staggered rows of raised armour scales or fabric stitches on a unit sphere.
+// All five panels share the surface transform of their parent body part.
+function textureSuit(surface, rows, columns, id) {
+  const armour = [
+    1, 9, 25, 31, 43, 52, 57, 58, 68, 72, 73, 74, 80, 92, 97, 98,
+  ].includes(id);
+  const tile = armour
+    ? new T.CylinderGeometry(1, 0.94, 0.22, 6).rotateX(Math.PI / 2)
+    : new T.OctahedronGeometry(1);
+  const fabric = new T.InstancedMesh(
+    tile,
+    new T.MeshStandardMaterial({
+      roughness: armour ? 0.35 : 0.64,
+      metalness: armour ? 0.48 : 0.03,
+    }),
+    rows * columns,
+  );
+  const stamp = new T.Object3D();
+  const color = surface.material.color;
+  const normal = new T.Vector3();
+  for (let row = 0; row < rows; row++) {
+    const latitude = ((row + 0.5) / rows) * 2.5 - 1.25;
+    const radius = Math.cos(latitude);
+    for (let i = 0; i < columns; i++) {
+      const a = ((i + (row % 2) * 0.5) * Math.PI * 2) / columns;
+      normal.set(
+        radius * Math.sin(a),
+        Math.sin(latitude),
+        radius * Math.cos(a),
+      );
+      stamp.position.copy(normal).multiplyScalar(1.001);
+      stamp.lookAt(normal.clone().multiplyScalar(2));
+      stamp.scale.set(
+        (radius * 2.8) / columns,
+        1.1 / rows,
+        armour ? 0.042 : 0.009,
+      );
+      stamp.updateMatrix();
+      const index = row * columns + i;
+      fabric.setMatrixAt(index, stamp.matrix);
+      fabric.setColorAt(
+        index,
+        color.clone().multiplyScalar(0.75 + 0.095 * ((row + i + id) % 5)),
+      );
+    }
+  }
+  surface.add(fabric);
+}
+
+function model(id, detailed = false) {
   const root = new T.Group(),
     body = new T.Group();
   root.add(body);
@@ -293,20 +343,31 @@ function model(id) {
         new T.ConeGeometry(1, 1, 24),
       ).rotation.z = -s * 0.33;
     part(body, accent, s * 0.38, 1, 0, 0.286, 0.65, 0.31).rotation.z = s * 0.14;
-    part(body, main, s * 0.44, 0.61, 0.12, 0.38, 0.34, 0.51);
+
     let arm = new T.Group();
     body.add(arm);
     arms.push(arm);
     arm.position.set(s * 0.65, 2, 0);
     arm.rotation.z = s * 0.34;
     part(arm, accent, 0, -0.32, 0, 0.26, 0.54, 0.28);
-    part(arm, main, 0, 0, 0, 0.33, 0.34, 0.37);
+
     let size = bulky ? 0.53 : 0.36;
     part(arm, main, 0, -0.83, 0.31, size, size, size);
     for (let i = -1; i < 2; i++)
       part(arm, main, i * 0.15, -0.8, 0.31 + size * 0.8, 0.106, 0.13, 0.12);
   }
-  part(body, main, 0, 1.77, 0, bulky ? 0.93 : 0.69, 0.79, 0.48);
+  const torso = part(
+    body,
+    main,
+    0,
+    1.77,
+    0,
+    bulky ? 0.93 : 0.69,
+    0.79,
+    0.48,
+    new T.SphereGeometry(1, 64, 40),
+  );
+  if (detailed) textureSuit(torso, 64, 64, id);
   drum(body, accent, 1.32, 0.56, 0.13);
   part(body, black, 0, 1.95, 0.46, 0.26, 0.26, 0.075);
   part(body, id === 1 ? 0x9afaff : accent, 0, 1.95, 0.51, 0.194, 0.194, 0.063);
@@ -476,8 +537,154 @@ function model(id) {
     );
   }
 
-  root.userData = { head, arms, body };
+  // Tailored seams, boots, wrist guards and a faction badge.
+  const trim = bulky ? steel : accent;
+  for (const s of [-1, 1]) {
+    const arm = arms[s === -1 ? 0 : 1];
+    const boot = part(
+      body,
+      main,
+      s * 0.44,
+      0.61,
+      0.12,
+      0.38,
+      0.34,
+      0.51,
+      new T.SphereGeometry(1, 40, 28),
+    );
+    const pad = part(
+      arm,
+      main,
+      0,
+      0,
+      0,
+      0.34,
+      0.34,
+      0.38,
+      new T.SphereGeometry(1, 40, 28),
+    );
+    if (detailed) {
+      textureSuit(boot, 32, 32, id);
+      textureSuit(pad, 32, 32, id);
+    }
+    part(body, black, s * 0.44, 0.398, 0.14, 0.38, 0.115, 0.51);
+    for (const y of [0.59, 0.68])
+      bar(body, trim, s * 0.44, y, 0.621, 0.32, 0.038, 0.04, s * 0.14);
+    part(body, trim, s * 0.405, 0.98, 0.251, 0.217, 0.211, 0.106);
+    bar(body, black, s * 0.405, 0.98, 0.36, 0.21, 0.046, 0.025, -s * 0.28);
+    for (const y of [-0.28, -0.42]) drum(arm, trim, y, 0.282, 0.073);
+    part(arm, accent, -s * 0.256, -0.78, 0.55, 0.16, 0.19, 0.138);
+    for (const y of [1.32, 1.51, 1.7]) {
+      bar(body, trim, s * 0.4, y, 0.39, 0.27, 0.062, 0.068, s * 0.45);
+    }
+    if ([5, 6, 10, 11, 31, 39, 42, 58, 61, 82, 83, 100].includes(id)) {
+      bar(body, black, s * 0.49, 1.35, 0.4, 0.226, 0.34, 0.19);
+      bar(body, accent, s * 0.49, 1.417, 0.5, 0.23, 0.107, 0.055);
+    }
+    if ([1, 9, 25, 80, 92, 98].includes(id)) {
+      for (let i = 0; i < 3; i++) {
+        bar(
+          head,
+          black,
+          s * (0.7 - i * 0.055),
+          -0.36 - i * 0.092,
+          0.97,
+          0.21,
+          0.03,
+          0.065,
+          s * 0.23,
+        );
+      }
+      part(
+        arm,
+        0x96ffff,
+        0,
+        -0.8,
+        0.31 + (bulky ? 0.53 : 0.36),
+        0.136,
+        0.136,
+        0.05,
+      );
+    }
+    if ([10, 16, 37, 45].includes(id)) {
+      for (let k = 0; k < 5; k++) {
+        part(
+          body,
+          k % 2 === 0 ? accent : steel,
+          s * (1.39 - k * 0.045),
+          2.44 - k * 0.28,
+          -0.63,
+          0.22,
+          1.06,
+          0.112,
+        ).rotation.z = -s * (0.81 + k * 0.085);
+      }
+    }
+    if ([27, 28, 29].includes(id)) {
+      part(head, black, 0, -0.48, 0.945, 0.72, 0.243, 0.12);
+      for (let tooth = 0; tooth < 6; tooth++) {
+        part(
+          head,
+          white,
+          s * (tooth + 0.5) * 0.096,
+          -0.407,
+          0.991,
+          0.06,
+          0.22,
+          0.08,
+          new T.ConeGeometry(1, 1, 9),
+        ).rotation.z = Math.PI;
+      }
+    }
+  }
+  bar(body, black, 0, 1.32, 0.532, 0.41, 0.218, 0.064);
+  bar(body, trim, 0, 1.32, 0.581, 0.28, 0.139, 0.054);
+  if (id === 1 || id === 9 || id === 98) {
+    for (let k = 0; k < 12; k++) {
+      const a = (k * Math.PI) / 6;
+      bar(
+        body,
+        white,
+        0.21 * Math.sin(a),
+        1.95 + 0.21 * Math.cos(a),
+        0.554,
+        0.031,
+        0.07,
+        0.021,
+        -a,
+      );
+    }
+  }
+  if (id === 2 || id === 14 || id === 11) {
+    const star = new T.Shape();
+    for (let j = 0; j < 10; j++) {
+      const radius = j % 2 === 0 ? 0.34 : 0.145,
+        angle = (j * Math.PI) / 5;
+      const x = Math.sin(angle) * radius,
+        y = Math.cos(angle) * radius;
+      if (j === 0) star.moveTo(x, y);
+      else star.lineTo(x, y);
+    }
+    star.closePath();
+    const relief = new T.ExtrudeGeometry(star, {
+      depth: 0.028,
+      bevelEnabled: false,
+    });
+    part(body, white, 0, 1.95, 0.573, 1, 1, 1, relief);
+    if (id === 2) part(body, white, -0.92, 1.4, 1.087, 1, 1, 1, relief);
+  }
+  if (id >= 41 && id <= 59 && id !== 42) {
+    for (const s of [-1, 1])
+      bar(body, black, 0, 1.95, 0.579, 0.075, 0.41, 0.032, s * 0.785);
+  }
+
+  root.userData = { head, arms, body, id, flashMaterials: [...mats.values()] };
   return root;
+}
+let zoom = false;
+export function magnify() {
+  zoom = !zoom;
+  return zoom;
 }
 let angle = null,
   dragX;
@@ -502,35 +709,126 @@ let figures = [],
   mode,
   stamp;
 export function show(kind, ids) {
-  let key = kind + ids.join();
+  const boxed = kind === "solo" && !!document.querySelector(".wrapped");
+  let key = kind + ids.join() + boxed;
   if (key === stamp) return;
   stamp = key;
+  zoom = false;
   angle = null;
   dragX = null;
   mode = kind;
-  for (let f of figures) {
-    scene.remove(f);
-    f.traverse((m) => {
-      m.geometry?.dispose();
-      m.material?.dispose();
-    });
-  }
+  const previous = figures;
+  const keep = (i) =>
+    kind === "battle" &&
+    previous[i]?.userData.id === ids[i] &&
+    previous[i].userData.kind === "battle";
+  previous.forEach((actor, i) => {
+    if (!keep(i)) dispose(actor);
+  });
   figures = [];
-  canvas.hidden = !ids.length;
+  canvas.hidden = !renderer || !ids.length;
   document.querySelector("#fallback").innerHTML = renderer
     ? ""
     : ids.map((id) => '<img src="/' + id + '.webp">').join("");
   if (!renderer) return;
-  figures = ids.map((id) => {
-    let f = model(id);
+  figures = ids.map((id, i) => {
+    if (keep(i)) return previous[i];
+    let f = model(id, kind === "solo" && !boxed);
+    if (boxed) f = wrapFigure(f, id, palettes[id][0]);
     scene.add(f);
+    f.userData.kind = kind;
     f.userData.birth = performance.now();
     return f;
   });
 }
-export function strike(i) {
-  if (figures[i]) figures[i].userData.attack = performance.now();
+export function pose(side, event) {
+  const actor = figures[side];
+  if (!actor) return;
+  const state = actor.userData;
+  if (event.kind === "knockout") {
+    state.ko = performance.now();
+    return;
+  }
+  if (event.kind === "move") {
+    state.attack = performance.now();
+    state.move = event.move;
+  } else {
+    state.reaction = event.kind;
+    state.impact = performance.now();
+  }
 }
+export function charging(side, active) {
+  if (figures[side]) figures[side].userData.charging = active;
+}
+function animateFighter(actor, now, side) {
+  const { head, body, arms, id, attack, move, impact, reaction, charging } =
+    actor.userData;
+  if (actor.userData.ko) {
+    const fall = Math.max(0, Math.min(1, (now - actor.userData.ko) / 580));
+    actor.scale.multiplyScalar(1 - fall ** 3);
+    body.rotation.z = side * fall ** 2;
+    return;
+  }
+  const stance = cls(id);
+  const breath = Math.sin(now * 0.0035 + id);
+  const phase = T.MathUtils.clamp((now - (attack ?? -1000)) / 440, 0, 1);
+  const recoil = Math.sin(
+    Math.PI * T.MathUtils.clamp((now - (impact ?? -1000)) / 370, 0, 1),
+  );
+  const strike = Math.sin(Math.PI * phase);
+  for (const material of actor.userData.flashMaterials) {
+    material.emissive.setHex(reaction === "toxin" ? 0x64ff12 : 0xff410c);
+    material.emissiveIntensity = ["toxin", "damage"].includes(reaction)
+      ? recoil ** 3 * 0.86
+      : 0;
+  }
+  const guard = charging || ["mirror", "shield", "heal"].includes(move?.effect);
+  const rush = move?.type !== 2 && [0, 1, 3, 5].includes(stance) && !guard;
+  const jump = rush && (stance === 1 || stance === 3);
+  const evade = reaction === "dodge" ? recoil : 0;
+  const hurt = ["damage", "toxin"].includes(reaction) ? recoil : 0;
+  const brace = reaction === "block" || reaction === "reflect" ? recoil : 0;
+  const windup = charging ? 0.91 + breath * 0.09 : 0;
+  const extension = guard
+    ? strike * 0.5
+    : rush
+      ? strike
+      : Math.min(1, strike * 2);
+  actor.position.x +=
+    side * (evade * 0.49 + hurt * 0.28 - (rush ? 1.32 : 0.22) * strike);
+  actor.position.y += jump ? 0.62 * strike : 0;
+  body.position.y =
+    (stance === 2 ? 0.15 : 0.035) * (1 + breath) + evade * 0.27 - 0.11 * windup;
+  body.rotation.x =
+    [0.18, 0.04, -0.05, 0.08, 0, 0.13][stance] +
+    extension * 0.19 -
+    hurt * 0.35 -
+    windup * 0.12;
+  body.rotation.z = side * (evade * 0.43 + hurt * 0.19 + breath * 0.028);
+  body.rotation.y = side * (strike * (rush ? 0.65 : 0.26) - windup * 0.21);
+  head.rotation.x = 0.06 * breath - hurt * 0.48 + windup * 0.24;
+  head.rotation.y = -body.rotation.y * 0.65 + 0.07 * breath;
+  arms.forEach((arm, i) => {
+    const s = i === 0 ? -1 : 1;
+    const lead = side === s;
+    const reach =
+      lead || move?.type === 2 || guard ? extension : -extension * 0.35;
+    arm.rotation.x =
+      -[0.83, 0.49, 0.94, 1.04, 0.52, 0.82][stance] +
+      s * 0.12 * breath -
+      reach * 0.99 -
+      0.73 * (windup + brace) +
+      hurt * 0.8;
+    arm.rotation.z =
+      s *
+      ([0.52, 0.29, 0.96, 0.42, 0.3, 0.63][stance] +
+        windup * 0.47 +
+        hurt * 0.35 -
+        reach * 0.29);
+    arm.rotation.y = -s * (brace * 0.95 + reach * 0.28);
+  });
+}
+
 function render(now) {
   requestAnimationFrame(render);
   if (!figures.length) return;
@@ -543,9 +841,10 @@ function render(now) {
     canvas.height !== Math.floor(h * ratio)
   )
     renderer.setSize(w * ratio, h * ratio, false);
+  const height = figures[0].userData.boxed ? 7.65 : zoom ? 2.7 : 5.35;
   let width = Math.max(
-    mode === "menu" ? 11 : mode === "battle" ? 8 : 5,
-    (5 * w) / h,
+    mode === "menu" ? 11 : mode === "battle" ? 8 : height,
+    (height * w) / h,
   );
   cam.left = -width / 2;
   cam.right = width / 2;
@@ -555,30 +854,104 @@ function render(now) {
   figures.forEach((f, i) => {
     let side = i === 0 ? -1 : i === 1 ? 1 : 0;
     let menu = mode === "menu",
-      solo = mode === "solo";
-    let { body, head, arms, attack, birth } = f.userData;
-    let hit = Math.max(
-      0,
-      Math.sin(Math.min(Math.PI, (now - (attack || -1000)) * 0.008)),
-    );
+      solo = mode === "solo" || mode === "cinema";
+    let { body, head, arms, birth, boxed } = f.userData;
     let scale = menu ? (i === 2 ? 1.06 : 0.88) : 0.95;
     f.position.set(
-      solo ? 0 : side * ((menu ? 3.25 : 2.05) - hit * 1.14),
-      -2.37 + (menu && side ? 0.49 : 0),
+      solo ? 0 : side * (menu ? 3.25 : 2.05),
+      boxed ? -2.85 : zoom ? -1.95 : -2.37 + (menu && side ? 0.49 : 0),
       menu && !side ? 1.9 : 0,
     );
-    f.scale.setScalar(scale * Math.min(1, 0.2 + (now - birth) / 290));
+    f.scale.setScalar(
+      scale * T.MathUtils.clamp(0.2 + (now - birth) / 290, 0.2, 1),
+    );
     f.rotation.y = solo
-      ? (angle ?? Math.sin(now * 0.0008) * 0.45)
+      ? (angle ?? (boxed ? -0.34 : Math.sin(now * 0.0008) * 0.45))
       : -side * (menu ? 0.37 : 0.78);
+    if (mode === "battle") return animateFighter(f, now, side);
+    if (mode === "cinema") {
+      const speaking = now - birth < 1900;
+      head.rotation.x = speaking ? 0.056 * Math.sin(now * 0.012) : 0;
+      arms[0].rotation.x = speaking
+        ? -1.4 + Math.sin(now * 0.007) * 0.39
+        : -0.72;
+      arms[1].rotation.x = -0.64;
+      return;
+    }
     head.rotation.y = 0.09 * Math.sin(i + now * 0.002);
-    body.rotation.x = -0.035 + hit * 0.22;
+    body.rotation.x = -0.035;
     arms.forEach(
       (a, j) =>
-        (a.rotation.x =
-          -0.44 + 0.17 * Math.sin(now * 0.003 + i + j * 3) - hit * 1.2),
+        (a.rotation.x = -0.44 + 0.17 * Math.sin(now * 0.003 + i + j * 3)),
     );
   });
   renderer.render(scene, cam);
 }
 requestAnimationFrame(render);
+function dispose(root) {
+  scene.remove(root);
+  root.traverse((m) => {
+    m.geometry?.dispose();
+    m.material?.map?.dispose();
+    m.material?.dispose();
+    if (m.isInstancedMesh) m.dispose();
+  });
+}
+// Reuse the idle WebGL context to render only visible items on the shop wall.
+const previews = new Map();
+const pending = new Set();
+let scheduled = false;
+const shelfObserver = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (entry.isIntersecting) pending.add(entry.target);
+    else pending.delete(entry.target);
+  }
+  if (!scheduled && pending.size) {
+    scheduled = true;
+    requestAnimationFrame(renderPreview);
+  }
+});
+export function stockShelf() {
+  shelfObserver.disconnect();
+  pending.clear();
+  if (!renderer) return;
+  for (const img of document.querySelectorAll(".toyWindow img")) {
+    const id = Number(img.dataset.model);
+    if (previews.has(id)) img.src = previews.get(id);
+    else shelfObserver.observe(img);
+  }
+}
+function renderPreview() {
+  scheduled = false;
+  if (figures.length || !pending.size) return;
+  const img = pending.values().next().value;
+  pending.delete(img);
+  shelfObserver.unobserve(img);
+  if (img.isConnected) {
+    const id = Number(img.dataset.model);
+    const f = model(id);
+    f.position.y = -2.4;
+    f.rotation.y = -0.32;
+    f.userData.arms.forEach((a) => (a.rotation.x = -0.42));
+    scene.add(f);
+    const preview = new T.OrthographicCamera(
+      -2.35,
+      2.35,
+      2.75,
+      -2.75,
+      0.1,
+      100,
+    );
+    preview.position.set(0, 2, 20);
+    preview.lookAt(0, 0, 0);
+    renderer.setSize(235, 275, false);
+    renderer.render(scene, preview);
+    img.src = canvas.toDataURL("image/webp", 0.9);
+    previews.set(id, img.src);
+    dispose(f);
+  }
+  if (pending.size) {
+    scheduled = true;
+    requestAnimationFrame(renderPreview);
+  }
+}

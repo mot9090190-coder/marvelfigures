@@ -608,3 +608,412 @@ nav button:not(.play) {
     font-size: 13px;
   }
 }
+/* Retail display */
+.grid.shelf {
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 42%), 1fr));
+  gap: 0 16px;
+  background:
+    radial-gradient(#0a0b1c 2px, #66568f 3px, transparent 4px) 0 0/22px 22px,
+    #292049;
+  padding: 0 11px 25px;
+  border-radius: 12px;
+  box-shadow: inset 0 4px 13px #090717;
+}
+.retail {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  padding: 4px;
+  width: 100%;
+  max-width: 198px;
+  justify-self: center;
+  margin: 64px 0 0;
+  border: 2px solid #100826;
+  border-radius: 5px;
+  transform: perspective(800px) rotateY(-7deg);
+  background:
+    repeating-linear-gradient(134deg, #ffffff20 0 3px, transparent 3px 13px),
+    linear-gradient(125deg, var(--t), #1e1339 55%);
+  box-shadow:
+    inset 0 2px #fff9,
+    6px 2px #100e2a,
+    8px 13px 10px #0007;
+}
+.retail:before {
+  content: "";
+  position: absolute;
+  top: -27px;
+  left: 22%;
+  width: 56%;
+  height: 26px;
+  background: radial-gradient(ellipse at center, #171330 18%, var(--t) 21%);
+  border: 2px solid #16102f;
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+}
+.hook {
+  position: absolute;
+  top: -50px;
+  left: calc(50% - 4px);
+  width: 10px;
+  height: 40px;
+  background: linear-gradient(90deg, #6c6992, white, #565777);
+  border-radius: 6px;
+  box-shadow: 2px 2px 4px #131025;
+}
+.hook:before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: -9px;
+  border-radius: 6px;
+  width: 28px;
+  height: 11px;
+  background: linear-gradient(#a7a3d2, #292345);
+  border: 1px solid #090720;
+}
+.boxTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  color: white;
+  text-shadow: 1px 2px #28123c;
+  font-size: 13px;
+  padding-bottom: 4px;
+}
+.boxTop b {
+  color: white;
+  background: #dc162d;
+  font: bold 15px Arial;
+  letter-spacing: -1px;
+  text-shadow: none;
+  padding: 2px 4px;
+}
+.toyWindow {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1/1.2;
+  overflow: hidden;
+  border: 2px solid #fff9;
+  border-radius: 6px;
+  background:
+    linear-gradient(#17123299, #160b28cb),
+    var(--art) center/cover;
+  box-shadow: inset 0 0 18px #13072f;
+}
+.toyWindow img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.toyWindow:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    122deg,
+    #ffffff44,
+    transparent 21%,
+    #fff2 22% 29%,
+    transparent 30% 80%,
+    #fff3
+  );
+}
+.toyWindow em {
+  position: absolute;
+  bottom: 5px;
+  right: 1px;
+  background: #ffda35;
+  color: #17102f;
+  border: 2px solid #13092a;
+  transform: rotate(-7deg);
+  font-size: 13px;
+  padding: 2px 5px;
+  z-index: 1;
+}
+.retail strong {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 38px;
+  font:
+    italic 14px hero,
+    sans-serif;
+  text-transform: uppercase;
+  text-shadow: 2px 1px #110c24;
+}
+.retail small {
+  width: 100%;
+  background: var(--t);
+  color: #120c24;
+  font-size: 12px;
+}
+.stage.wrapped {
+  height: clamp(300px, 49vh, 540px);
+}
+.wrapped:has(canvas:not([hidden])) .pack {
+  display: none;
+}
+.stage.wrapped canvas {
+  height: 100%;
+  top: 0;
+}
+.stage button.zoom {
+  top: auto;
+  bottom: 0;
+  right: 4%;
+  font-size: 20px;
+}
+.viewer .move button {
+  font-size: 13px;
+  padding: 7px;
+}
+/* Story panels */
+.cinema canvas,
+.cinema #fallback {
+  top: 14%;
+  height: 55%;
+  z-index: 1;
+  animation: arrive 0.52s ease-out;
+}
+.sceneArt {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 30%;
+  filter: saturate(1.25);
+  animation: pan 12s ease-out forwards;
+}
+.sceneArt:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(#17083030 1px, transparent 1.4px) 0 0/5px 5px,
+    linear-gradient(#17083066, #34106455, #130833ef);
+}
+.sceneHeading,
+.dialog {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  width: min(92%, 640px);
+  transform: translateX(-50%);
+}
+.sceneHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  top: 3%;
+  text-align: left;
+  font-style: italic;
+  text-shadow: 2px 2px #160d34;
+}
+.dialog {
+  bottom: 4%;
+  background: #fffaf0;
+  color: #19122b;
+  padding: 24px 15px 10px;
+  border: 5px solid #120922;
+  box-shadow: 8px 8px #150832;
+  border-radius: 12px;
+  animation: reveal 0.35s ease-out;
+}
+.dialog strong {
+  position: absolute;
+  top: -25px;
+  left: 10px;
+  background: #ffcf2b;
+  padding: 8px 16px;
+  border: 4px solid #150832;
+  transform: skew(-9deg);
+}
+.dialog p {
+  color: #19122b;
+  font-size: clamp(16px, 2.3vh, 22px);
+  text-align: left;
+}
+@keyframes arrive {
+  from {
+    translate: -25% 0;
+    opacity: 0;
+  }
+}
+@keyframes pan {
+  to {
+    transform: scale(1.16);
+  }
+}
+@keyframes reveal {
+  from {
+    translate: 0 36px;
+    opacity: 0;
+  }
+}
+.cinema main {
+  overflow: hidden;
+}
+/* Space for combat feedback follows the orthographic camera. */
+.effects {
+  position: absolute;
+  pointer-events: none;
+  width: min(100%, 73.27vh);
+  height: min(49vh, 66.875vw);
+  left: 50%;
+  top: 47.5%;
+  transform: translate(-50%, -50%);
+}
+.fx,
+.aura {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  width: 22%;
+  aspect-ratio: 1;
+  display: block;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+.aura {
+  width: 42%;
+  top: 51%;
+  border-radius: 50%;
+  aspect-ratio: 0.78;
+  left: 25%;
+}
+.aura:nth-child(2) {
+  left: 75%;
+}
+.aura.guard {
+  border: 4px solid #8afaff;
+  box-shadow: inset 0 0 22px #8afaff;
+  color: #35eaff;
+}
+.aura.mirror {
+  border: 5px double #e596ff;
+  color: #d587ff;
+}
+.aura.charging {
+  color: #b772ff;
+  border: 4px dashed #d6adff;
+  animation: pulse 0.5s infinite alternate;
+}
+.aura.poisoned {
+  box-shadow: inset 0 -22px 19px #7eed28;
+  color: #69ff3b;
+}
+@keyframes pulse {
+  to {
+    box-shadow: inset 0 0 34px #9535ff;
+    scale: 1.08;
+  }
+}
+.caption {
+  top: 0;
+  translate: 0 0;
+  width: 50%;
+  font-weight: 900;
+  text-shadow:
+    2px 2px #170623,
+    -1px -1px #170623;
+  filter: none;
+}
+.plus {
+  font-size: 26px;
+  text-shadow: 1px 2px #160532;
+}
+.ward,
+.disc,
+.rune {
+  border-radius: 50%;
+  border: 6px double currentColor;
+  box-shadow: inset 0 0 10px currentColor;
+}
+.ward {
+  width: 40%;
+}
+.disc {
+  background: radial-gradient(
+    white 18%,
+    #19479a 19% 36%,
+    white 37% 50%,
+    #d92737 51%
+  );
+  border: 2px solid white;
+}
+.rune {
+  background: repeating-conic-gradient(
+    currentColor 0 6deg,
+    transparent 6deg 36deg
+  );
+}
+.beam,
+.blade,
+.arrow {
+  height: 6px;
+  width: 36%;
+  background: white;
+  box-shadow:
+    0 0 3px currentColor,
+    0 0 12px currentColor;
+  border-radius: 100%;
+}
+.arrow:after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -8px;
+  border: 11px solid transparent;
+  border-left: 20px solid currentColor;
+}
+.storm,
+.claws,
+.web,
+.spark,
+.impact {
+  background: currentColor;
+}
+.storm {
+  clip-path: polygon(0 55%, 55% 16%, 52% 44%, 100% 27%, 36% 82%, 41% 50%);
+}
+.claws {
+  clip-path: polygon(
+    0 81%,
+    80% 0,
+    21% 73%,
+    92% 10%,
+    32% 81%,
+    100% 22%,
+    29% 100%
+  );
+}
+.web {
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(white 0 5deg, transparent 6deg 45deg),
+    repeating-radial-gradient(transparent 0 8px, white 8px 10px);
+}
+.spark,
+.impact {
+  clip-path: polygon(
+    0 63%,
+    36% 53%,
+    6% 13%,
+    40% 36%,
+    56% 0,
+    58% 36%,
+    100% 12%,
+    73% 50%,
+    96% 73%,
+    57% 61%,
+    61% 100%,
+    40% 65%,
+    21% 91%,
+    30% 60%
+  );
+}
+.battle main {
+  overflow: hidden;
+}

@@ -12,7 +12,9 @@ import {
   skill,
   front,
 } from "./core.mjs";
-import { show, strike } from "./models.mjs";
+import { chapters } from "./story.mjs";
+import { effects, combatEvents } from "./combat.mjs";
+import { show, stockShelf, magnify, pose } from "./models.mjs";
 const $ = (s) => document.querySelector(s),
   main = $("main");
 const fresh = (id) => ({
@@ -75,7 +77,6 @@ let view = "",
   paused = false,
   teams,
   online,
-  lastHit = [],
   lastFront = [],
   waiting = false,
   practice = false;
@@ -302,17 +303,21 @@ function drawCards() {
   $(".grid").innerHTML =
     catalogue
       .map((i) => {
-        let status =
-          shop === "day" || shop === "night"
-            ? price(i) + " A"
-            : p.units[i]
-              ? "Ур. " + p.units[i].level
-              : special.includes(i)
-                ? "Турнир"
-                : "№ " + i;
+        if (shop === "day" || shop === "night") {
+          return `<button class="retail" data-go="unit${i}" style="--t:${colors[cls(i)]};--art:url('/${i}.webp')">
+             <span class="hook"></span><span class="boxTop"><b>MARVEL</b> № ${i}</span>
+             <span class="toyWindow"><img loading="lazy" data-model="${i}" src="/${i}.webp"><em>${price(i)} A</em></span>
+             <strong>${names[i]}</strong><small>${classes[cls(i)]}</small></button>`;
+        }
+        let status = p.units[i]
+          ? "Ур. " + p.units[i].level
+          : special.includes(i)
+            ? "Турнир"
+            : "№ " + i;
         return `<button class=card data-go="unit${i}" style="--t:${colors[cls(i)]}"><img loading=lazy src="/${i}.webp">${names[i]}<small>${status}</small></button>`;
       })
       .join("") || "<p>Фигурки не найдены</p>";
+  stockShelf();
 }
 function collection(mode) {
   shop = mode;
@@ -323,7 +328,7 @@ function collection(mode) {
       " • " +
       Object.keys(p.units).length +
       "/100",
-    (mode
+    (mode === "base"
       ? "<p>Мой отряд</p>" +
         p.squad.map((id) => btn(image(id), "unit" + id)).join("") +
         "<hr>"
@@ -336,8 +341,7 @@ function collection(mode) {
         .map((n, i) => btn(n, "filter" + i, filter === i ? "gold" : ""))
         .join("") +
       "</div>" +
-      (store ? "<p>Нажми на коробку, чтобы посмотреть фигурку</p>" : "") +
-      "<div class=grid></div>",
+      (store ? "<div class='grid shelf'></div>" : "<div class=grid></div>"),
     mode ? "town" : "menu",
   );
   $("#search").value = query;
@@ -376,6 +380,7 @@ function abilities(f, owned) {
       <strong>${m.title}</strong><b>${m.cost} ⚡</b>
       <small>${kind} ${"★".repeat(f.rank[n])}</small>
       <p>${info[m.effect]} ${n === 1 ? "Полученный урон прерывает заряд." : ""}</p>
+      ${btn("▶ Показать", "demo" + k)}
       ${owned ? btn(upgrade, "rank" + k) + btn("В слот " + (((k + 1) % 3) + 1) + " • 100 A", "swap" + k) : ""}</article>`;
       })
       .join("") +
@@ -440,6 +445,7 @@ function inspect(id) {
       (boxed ? "wrapped" : "") +
       '">' +
       pack +
+      (!boxed ? btn("＋", "zoom", "zoom") : "") +
       (arrows ? btn("‹", "prev", "prev") + btn("›", "next", "next") : "") +
       "</div>" +
       "<div class=panel><h2>" +
@@ -486,10 +492,87 @@ function spend(cost) {
   p.coins -= cost;
   return true;
 }
+let sequence;
+function cutscene(chapter, after) {
+  sequence = { chapter, after, frame: 0 };
+  frame();
+}
+function frame() {
+  const { chapter, after, frame: index } = sequence;
+  const script = chapters[chapter];
+  if (index === script.length) {
+    after();
+    return;
+  }
+  const [art, id, line] = script[index];
+  screen(
+    "cinema",
+    `<div class=sceneArt style="background-image:url('/${art}.webp')"></div>
+ <div class=sceneHeading>${areas[chapter] || "Рассвет"} ${btn("Пропустить", "skip")}</div>
+ <div class=dialog><strong>${names[id]}</strong><p>${line}</p>
+ ${btn(index === script.length - 1 ? "Завершить" : "Далее ›", "advance", "gold")}</div>`,
+    [id],
+  );
+}
+function demo(slot) {
+  const actor = p.units[selected] || fresh(selected);
+  const defender = fresh(selected === 80 ? 1 : 80);
+  const sides = [team([actor]), team([defender])];
+  sides[0].power = 100;
+  for (const side of sides) side.wait = 0;
+  const m = skill(actor, slot);
+  if (m.effect === "heal") front(sides[0]).hp = 10;
+
+  screen(
+    "battle",
+    "<header>" +
+      btn("‹ Назад", "returnDemo") +
+      "<b>" +
+      m.title +
+      "</b></header>" +
+      effects +
+      "<footer>" +
+      btn("Повторить", "demo" + slot) +
+      btn("К фигурке", "returnDemo", "gold") +
+      "</footer>",
+    [selected, defender.id],
+  );
+  let steps = -4;
+  timer = setInterval(() => {
+    ++steps;
+    if (steps === 1) action(sides[0], slot);
+    if (steps === 17 && ["mirror", "shield"].includes(m.effect)) {
+      sides[1].power = 100;
+      action(sides[1], 0);
+    }
+    if (tick(sides) >= 0 || steps === 72) clearInterval(timer);
+    combatEvents(sides, pop);
+  }, 100);
+}
+
 function go(key) {
   let n = Number(key.match(/\d+/)?.[0]),
     f = p.units[selected];
   switch (key.replace(/\d+/g, "")) {
+    case "zoom":
+      $(".zoom").textContent = magnify() ? "−" : "＋";
+      break;
+    case "demo":
+      demo(n);
+      break;
+    case "returnDemo":
+      inspect(selected);
+      break;
+    case "advance":
+      sequence.frame++;
+      frame();
+      break;
+    case "skip":
+      sequence.after();
+      break;
+    case "story":
+      cutscene(p.stage, () => go("arena"));
+      break;
     case "menu":
       menu();
       break;
@@ -497,11 +580,13 @@ function go(key) {
       if (p.visited) return town();
       p.visited = true;
       save();
-      page(
-        "Вторжение",
-        story[0] +
-          "<p>Касайся улицы для движения или здания для входа. Арена на севере. Проведи влево для заданий, вправо для дуэли.</p>" +
-          btn("В город", "town", "gold"),
+      cutscene(0, () =>
+        page(
+          "Вторжение",
+          story[0] +
+            "<p>Касайся улицы для движения или здания для входа. Арена на севере. Проведи влево для заданий, вправо для дуэли.</p>" +
+            btn("В город", "town", "gold"),
+        ),
       );
       break;
     case "town":
@@ -570,6 +655,7 @@ function go(key) {
               "</p>" +
               btn("Бой " + (p.round + 1) + "/3", "fight", "gold")
             : btn("Свободный бой", "train")) +
+          btn("Сюжет", "story") +
           btn("Правила", "rules"),
       );
       break;
@@ -800,12 +886,13 @@ function connect(code) {
 }
 function battle() {
   lastFront = [];
-  lastHit = [0, 0];
+
   screen(
     "battle",
-    '<div class=hud id=enemy style="top:1%"></div><div class=hud id=own style="bottom:1%"></div>',
+    effects +
+      '<div class=hud id=enemy style="top:1%"></div><div class=hud id=own style="bottom:1%"></div>',
   );
-  paint(-1);
+  if (!online) paint(-1);
 }
 function burst(side) {
   for (let j = 0; j < 30; j++) {
@@ -834,7 +921,9 @@ function burst(side) {
 }
 function paint(winner) {
   if (winner >= 0) {
+    combatEvents(teams, pop);
     clearInterval(timer);
+    pose(1 - winner, { kind: "knockout" });
     burst(1 - winner);
     pop(1 - winner, "Нокаут!");
     main.querySelectorAll("button").forEach((b) => (b.disabled = true));
@@ -843,16 +932,12 @@ function paint(winner) {
   }
   let active = teams.map((t) => front(t).id);
   show("battle", active);
+  combatEvents(teams, pop);
   teams.forEach((t, i) => {
     let f = front(t);
     if (lastFront[i] && lastFront[i] !== f.id) {
       if (!t.units.find((u) => u.id === lastFront[i]).hp) burst(i);
       pop(i, "✦ " + names[f.id]);
-    }
-    if (t.hit && lastHit[i] !== t.hit.at) {
-      pop(i, t.hit.label);
-      strike(1 - i);
-      lastHit[i] = t.hit.at;
     }
     let node = $(i ? "#enemy" : "#own");
     let bar = "<progress></progress>";
@@ -932,6 +1017,7 @@ function finish(win) {
   clearInterval(timer);
   socket?.disconnect();
   let msg = "";
+  let chapterWon = false;
   if (!online) {
     for (let id of p.squad) {
       let f = p.units[id];
@@ -948,6 +1034,7 @@ function finish(win) {
       p.wins++;
       if (!practice && ++p.round === 3) {
         grant(boss());
+        chapterWon = true;
         msg +=
           "<h3>Получена фигурка • " +
           names[boss()] +
@@ -958,13 +1045,16 @@ function finish(win) {
     }
     save();
   }
-  page(
-    win ? "Победа!" : "Поражение",
-    msg +
-      "<p>" +
-      btn("В город", "town") +
-      btn("На арену", "arena", "gold") +
-      "</p>",
-  );
+  const results = () =>
+    page(
+      win ? "Победа!" : "Поражение",
+      msg +
+        "<p>" +
+        btn("В город", "town") +
+        btn("На арену", "arena", "gold") +
+        "</p>",
+    );
+  if (chapterWon) cutscene(p.stage, results);
+  else results();
 }
 menu();

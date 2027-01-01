@@ -186,6 +186,8 @@ export function action(t, k) {
   }
 }
 export function tick(teams) {
+  // Both the server and the local simulation publish the exact impacts of this tick.
+  for (const side of teams) side.events = [];
   for (let t of teams) {
     let other = teams.find((x) => x !== t),
       f = front(t),
@@ -194,7 +196,11 @@ export function tick(teams) {
       t.wait--;
       continue;
     }
-    if (f.poison > 0 && --f.poison % 10 === 0) f.hp = Math.max(1, f.hp - 4);
+    if (f.poison > 0 && --f.poison % 10 === 0) {
+      const loss = Math.min(f.hp - 1, 4);
+      f.hp -= loss;
+      t.events.push({ kind: "toxin", label: "−" + loss });
+    }
     if (!t.cast) {
       t.power = Math.min(100, t.power + 1.65);
       continue;
@@ -205,6 +211,7 @@ export function tick(teams) {
       t.cast = null;
       t.wait = 6;
     } else if (m.type !== 2 || m.left % 5) continue;
+    t.events.push({ kind: "move", move: m, id: f.id });
     let amount = m.amount;
     if (m.effect === "heal")
       f.hp = Math.min(stats(f.id, f.level)[0], f.hp + amount);
@@ -221,10 +228,13 @@ export function tick(teams) {
           dmg += 3;
         let crit = Math.random() * 100 < stats(f.id)[3];
         if (crit) dmg = Math.round(dmg * 1.5);
-        if (Math.random() * 100 < stats(victim.id)[2]) dmg = 0;
+        const dodge = Math.random() * 100 < stats(victim.id)[2];
+        if (dodge) dmg = 0;
+        const reflected = victim.mirror && dmg > 0;
         if (victim.mirror && dmg) {
           victim.mirror = 0;
           f.hp = Math.max(0, f.hp - dmg);
+          t.events.push({ kind: "damage", label: "−" + dmg });
           dmg = 0;
         }
         let absorbed = Math.min(victim.shield, dmg);
@@ -233,13 +243,26 @@ export function tick(teams) {
         victim.hp = Math.max(0, victim.hp - dmg);
         if (dmg && m.effect === "poison") victim.poison = 50;
         if (victim === target) {
-          other.hit = {
-            at: (other.hit?.at || 0) + 1,
-            label: dmg ? (crit ? "Крит! " : "") + "−" + dmg : "Защита",
+          const hit = {
+            kind: dodge
+              ? "dodge"
+              : reflected
+                ? "reflect"
+                : dmg
+                  ? "damage"
+                  : "block",
+            label: dmg
+              ? (crit ? "Крит! " : "") + "−" + dmg
+              : dodge
+                ? "Уклонение"
+                : reflected
+                  ? "Отражение"
+                  : "Защита",
           };
+          other.events.push(hit);
           if (dmg && other.cast?.type === 1) {
             other.cast = null;
-            other.hit.label += " • Сбито!";
+            hit.label += " • Сбито!";
           }
         }
       }
