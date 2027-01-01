@@ -89,6 +89,7 @@ function screen(v, html, models = []) {
   view = v;
   main.className = "";
   document.body.className = v;
+  if (main.contains(canvas)) main.before(canvas, fallback);
   main.innerHTML = html;
   main.scrollTop = 0;
   show(v, models);
@@ -135,7 +136,7 @@ function menu() {
     "<div class=logo><b>MARVEL</b><strong>FIGURES</strong></div><nav>" +
       btn(p.visited ? "Продолжить" : "Начать игру", "start", "play") +
       btn("⚔ Онлайн", "net") +
-      btn("Фигурки", "library") +
+      btn("Все фигурки", "library") +
       "</nav>",
     [21, 4, 1],
   );
@@ -273,152 +274,206 @@ document.onkeydown = (e) => {
     if (e.key === "Escape") go("pause");
   }
 };
+let catalogue = [],
+  query = "",
+  listScroll = 0,
+  boxed = false,
+  detail = "skills";
+const canvas = $("canvas"),
+  fallback = $("#fallback");
+const normalize = (text) =>
+  text
+    .toLowerCase()
+    .replaceAll("ё", "е")
+    .replace(/[^а-я0-9]/g, "");
+function stock(id, mode) {
+  if (!mode) return true;
+  if (mode === "base") return !!p.units[id];
+  if (special.includes(id)) return !!p.units[id];
+  return id % 2 === (mode === "day" ? 1 : 0);
+}
+function drawCards() {
+  catalogue = ids.filter(
+    (i) =>
+      stock(i, shop) &&
+      (filter < 0 || cls(i) === filter) &&
+      normalize(names[i] + i).includes(normalize(query)),
+  );
+  $(".grid").innerHTML =
+    catalogue
+      .map((i) => {
+        let status =
+          shop === "day" || shop === "night"
+            ? price(i) + " A"
+            : p.units[i]
+              ? "Ур. " + p.units[i].level
+              : special.includes(i)
+                ? "Турнир"
+                : "№ " + i;
+        return `<button class=card data-go="unit${i}" style="--t:${colors[cls(i)]}"><img loading=lazy src="/${i}.webp">${names[i]}<small>${status}</small></button>`;
+      })
+      .join("") || "<p>Фигурки не найдены</p>";
+}
 function collection(mode) {
   shop = mode;
-  let list = ids.filter(
-    (i) =>
-      (filter < 0 || cls(i) === filter) &&
-      (!mode ||
-        (mode === "base"
-          ? p.units[i]
-          : (!special.includes(i) || p.units[i]) &&
-            (special.includes(i) || i % 2 === (mode === "day" ? 1 : 0)))),
-  );
+  const store = mode === "day" || mode === "night";
   page(
     ({ base: "База", day: "Магазин", night: "Лунная лавка" }[mode] ||
       "Все фигурки") +
       " • " +
       Object.keys(p.units).length +
       "/100",
-    "<p>Мой отряд</p>" +
-      p.squad.map((id) => btn(image(id), "unit" + id)).join("") +
-      "<hr>" +
-      btn("Все", "all", filter < 0 ? "gold" : "") +
+    (mode
+      ? "<p>Мой отряд</p>" +
+        p.squad.map((id) => btn(image(id), "unit" + id)).join("") +
+        "<hr>"
+      : "") +
+      (mode ? btn("Все фигурки", "library") : btn("Моя коллекция", "base")) +
+      '<input id=search type=search placeholder="Имя или номер" aria-label="Поиск фигурок">' +
+      "<div class=filters>" +
+      btn("Все классы", "all", filter < 0 ? "gold" : "") +
       classes
         .map((n, i) => btn(n, "filter" + i, filter === i ? "gold" : ""))
         .join("") +
-      "<hr><div class=grid>" +
-      list
-        .map(
-          (i) =>
-            '<button class=card style="--t:' +
-            colors[cls(i)] +
-            '" data-go="unit' +
-            i +
-            '"><img loading=lazy src="' +
-            i +
-            '.webp">' +
-            names[i] +
-            "<small>" +
-            (mode === "day" || mode === "night"
-              ? price(i) + " A"
-              : p.units[i]
-                ? "Ур. " + p.units[i].level
-                : special.includes(i)
-                  ? "Турнир"
-                  : "№ " + i) +
-            "</small></button>",
-        )
-        .join("") +
-      "</div>",
+      "</div>" +
+      (store ? "<p>Нажми на коробку, чтобы посмотреть фигурку</p>" : "") +
+      "<div class=grid></div>",
     mode ? "town" : "menu",
   );
+  $("#search").value = query;
+  $("#search").oninput = (e) => {
+    query = e.target.value;
+    drawCards();
+  };
+  drawCards();
+  main.scrollTop = listScroll;
 }
-function inspect(id, boxed = false) {
-  selected = id;
-  let f = p.units[id] || fresh(id),
-    owned = !!p.units[id],
-    buy = ["day", "night"].includes(shop),
-    locked = special.includes(id) && !owned;
-  let html =
-    "<h2>" +
-    names[id] +
-    "</h2><b>" +
-    classes[cls(id)] +
-    " • Ур. " +
+function abilities(f, owned) {
+  return (
+    f.order
+      .map((n, k) => {
+        const m = skill(f, k),
+          v = m.amount;
+        const info = {
+          strike: "Наносит " + v + " урона активному врагу.",
+          poison:
+            "Наносит " +
+            v +
+            " урона и отравляет цель на 5 секунд. Яд снимает до 20 здоровья.",
+          shield: "Поглощает до " + v + " урона.",
+          heal: "Восстанавливает до " + v + " здоровья.",
+          mirror: "Возвращает противнику урон следующего попадания.",
+          area:
+            "Четыре волны по " +
+            Math.ceil(v / 4) +
+            " урона активной цели и по " +
+            Math.ceil(v / 12) +
+            " каждому в резерве.",
+        };
+        const kind = ["Мгновенно", "Блиц • 1,5 с", "Серия • 2 с"][n];
+        const upgrade = f.rank[n] === 3 ? "Золото" : "Улучшить";
+        return `<article class="move ${f.rank[n] === 3 ? "max" : ""}" style="--t:${["#dbdbea", "#d499ff", "#75faff"][n]}">
+      <strong>${m.title}</strong><b>${m.cost} ⚡</b>
+      <small>${kind} ${"★".repeat(f.rank[n])}</small>
+      <p>${info[m.effect]} ${n === 1 ? "Полученный урон прерывает заряд." : ""}</p>
+      ${owned ? btn(upgrade, "rank" + k) + btn("В слот " + (((k + 1) % 3) + 1) + " • 100 A", "swap" + k) : ""}</article>`;
+      })
+      .join("") +
+    (owned
+      ? "<small>Дубликаты • " +
+        f.copies +
+        ". Перенос на каждый слот раньше снижает силу на 25%.</small>"
+      : "")
+  );
+}
+function attributes(f) {
+  const values = stats(f.id, f.level),
+    max = stats(f.id, 20);
+  return (
+    "<div class=attributes><span></span><b>Ур. " +
     f.level +
-    " • " +
-    f.xp +
-    "/100 ОП</b><p>Сейчас / уровень 20</p>" +
-    stats(id, f.level)
-      .map(
-        (v, i) =>
-          ["♥", "⚔", "Уклон.", "Крит"][i] + " " + v + "/" + stats(id, 20)[i],
-      )
-      .join("　") +
-    "<hr>";
-  for (let i = 0; i < 3; i++) {
-    let m = skill(f, i);
-    html +=
-      '<p style="color:' +
-      ["#ddd", "#e499ff", "#75faff"][m.type] +
-      '">' +
-      m.cost +
-      " ⚡ " +
-      m.title +
-      " • " +
-      {
-        heal: "Лечение",
-        poison: "Яд",
-        strike: "Удар",
-        area: "По отряду",
-        mirror: "Отражение",
-        shield: "Щит",
-      }[m.effect] +
-      " " +
-      (m.effect === "mirror" ? "" : m.amount) +
-      " " +
-      "★".repeat(f.rank[m.type]) +
-      "</p>";
-    if (owned)
-      html +=
-        btn("Улучшить", "rank" + i, f.rank[m.type] === 3 ? "gold" : "") +
-        btn("⇆ 100 A", "swap" + i);
-  }
-  if (owned)
-    html +=
-      "<p>Дубликаты • " +
-      f.copies +
-      "<br>⇆ меняет местами с соседним слотом. Ранний слот снижает силу до 50%.</p>" +
+    "</b><b>Ур. 20</b>" +
+    ["Здоровье", "Сила атаки", "Уклонение", "Удача"]
+      .map((name, i) => {
+        const suffix = i > 1 ? "%" : "";
+        return `<span>${name}</span><span>${values[i]}${suffix}</span><span>${max[i]}${suffix}</span>`;
+      })
+      .join("") +
+    "</div><p>Удача даёт шанс на удар с уроном ×1,5.</p><p>Преимущество +3 против класса «" +
+    classes[(cls(f.id) + 1) % 6] +
+    "»</p>"
+  );
+}
+function inspect(id) {
+  selected = id;
+  const f = p.units[id] || fresh(id),
+    owned = !!p.units[id],
+    type = classes[cls(id)],
+    index = catalogue.indexOf(id);
+  const canBuy = (shop === "day" || shop === "night") && stock(id, shop);
+  const location = special.includes(id)
+    ? owned
+      ? "Обе лавки"
+      : "Турнир «" + areas[special.indexOf(id)] + "»"
+    : id % 2
+      ? "Магазин • 06–18"
+      : "Лунная лавка • 18–06";
+  const pack = boxed
+    ? `<div class=pack><img src="/${id}.webp"><strong>${names[id]}</strong><b>№ ${id} • ${type}</b><em>${price(id)} A</em></div>`
+    : "";
+  const squad = owned
+    ? "<p>Выбери место в отряде</p>" +
       p.squad
         .map((x, i) => btn(image(x), "equip" + i, x === id ? "gold" : ""))
-        .join("") +
-      "<p>Выбери место в отряде</p>";
-  html += buy
-    ? btn("Купить • " + price(id) + " A", "buy", "gold")
-    : "<p>" +
-      (locked
-        ? "Награда турнира"
-        : (special.includes(id)
-            ? "Обе лавки"
-            : id % 2
-              ? "Магазин"
-              : "Лунная лавка") +
-          " • " +
-          price(id) +
-          " A") +
-      "</p>";
+        .join("")
+    : "";
+  const arrows = index >= 0 && catalogue.length > 1;
   screen(
     "solo",
     header("backlist") +
-      (boxed
-        ? '<div class="box" style="--t:' +
-          colors[cls(id)] +
-          ";background-image:url(" +
-          id +
-          '.webp)"><b>' +
-          names[id] +
-          "</b><span>" +
-          price(id) +
-          " A</span></div>"
-        : "<div class=space></div>") +
-      "<div class=panel>" +
-      btn(boxed ? "Фигурка" : "Упаковка", boxed ? "unbox" : "box") +
-      html +
-      "</div>",
-    boxed ? [] : [id],
+      '<div class=viewer style="--t:' +
+      colors[cls(id)] +
+      '">' +
+      btn("Фигурка", "unbox", boxed ? "" : "gold") +
+      btn("В коробке", "box", boxed ? "gold" : "") +
+      '<div class="stage ' +
+      (boxed ? "wrapped" : "") +
+      '">' +
+      pack +
+      (arrows ? btn("‹", "prev", "prev") + btn("›", "next", "next") : "") +
+      "</div>" +
+      "<div class=panel><h2>" +
+      names[id] +
+      "</h2><b>" +
+      type +
+      " • " +
+      (owned
+        ? "Ур. " +
+          f.level +
+          " • " +
+          (f.level === 20 ? "Максимум" : f.xp + "/100 ОП")
+        : "№ " + id) +
+      "</b><p>" +
+      location +
+      "</p>" +
+      (canBuy
+        ? btn(
+            (owned ? "Дубликат" : "Купить") + " • " + price(id) + " A",
+            "buy",
+            "gold",
+          )
+        : "<b>" + coin + price(id) + "</b>") +
+      "<hr>" +
+      btn("Способности", "skills", detail === "skills" ? "gold" : "") +
+      btn("Параметры", "stats", detail === "stats" ? "gold" : "") +
+      (detail === "skills" ? abilities(f, owned) : attributes(f)) +
+      squad +
+      "</div></div>",
+    [id],
   );
+  $(".stage").append(canvas, fallback);
 }
+
 function grant(id) {
   if (p.units[id]) p.units[id].copies++;
   else p.units[id] = fresh(id);
@@ -529,31 +584,58 @@ function go(key) {
     case "night":
       if (night() !== (key === "night"))
         return toast("Закрыто. Сменить время можно в отеле.");
+      query = "";
+      listScroll = 0;
       filter = -1;
       collection(key);
       break;
     case "base":
     case "library":
+      query = "";
+      listScroll = 0;
       filter = -1;
       collection(key === "base" ? key : false);
       break;
     case "filter":
     case "all":
+      listScroll = 0;
       filter = key === "all" ? -1 : n;
     case "backlist":
       collection(shop);
       break;
-    case "box":
-      inspect(selected, true);
+    case "prev":
+    case "next":
+      inspect(
+        catalogue[
+          (catalogue.indexOf(selected) +
+            (key === "prev" ? -1 : 1) +
+            catalogue.length) %
+            catalogue.length
+        ],
+      );
       break;
+    case "stats":
+    case "skills":
+      detail = key;
+      inspect(selected);
+      break;
+    case "box":
     case "unbox":
+      boxed = key === "box";
       inspect(selected);
       break;
     case "unit":
+      listScroll = main.scrollTop;
+      boxed = shop === "day" || shop === "night";
+      detail = "skills";
       inspect(n);
       break;
     case "buy":
-      if (spend(price(selected))) {
+      if (
+        stock(selected, shop) &&
+        (shop === "day" || shop === "night") &&
+        spend(price(selected))
+      ) {
         grant(selected);
         save();
         inspect(selected);
