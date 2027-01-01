@@ -1,3 +1,12 @@
+import {
+  facePrint,
+  suitPrint,
+  printedSolid,
+  heavy,
+  small,
+  hairColor,
+  longHair,
+} from "./prints.mjs";
 import * as T from "./three.module.js";
 import { wrapFigure } from "./packaging.mjs";
 import { cls } from "./core.mjs";
@@ -10,10 +19,10 @@ const scene = new T.Scene(),
   cam = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 100);
 cam.position.set(0, 3, 20);
 cam.lookAt(0, 0, 0);
-scene.add(new T.HemisphereLight(0xfffaff, 0xab83ce, 1.8));
+scene.add(new T.HemisphereLight(0xfffaff, 0xb4a8e1, 2.05));
 for (let [x, y, z, c, v] of [
-  [-4, 7, 4, 0xffefcd, 2.5],
-  [5, 3, -3, 0x78eeff, 5],
+  [-4, 7, 4, 0xffefcd, 1.95],
+  [5, 3, -3, 0x78eeff, 2.4],
   [0, 1, 5, 0xffffff, 0.6],
 ]) {
   let light = new T.DirectionalLight(c, v);
@@ -24,8 +33,7 @@ const black = 0x13152b,
   red = 0xd40821,
   gold = 0xffb711,
   blue = 0x164fc6,
-  white = 0xffffff,
-  skin = 0xf39e6e;
+  white = 0xffffff;
 const palettes = [
   null,
   [0xc31b23, 0xffbf14],
@@ -129,64 +137,37 @@ const palettes = [
   [0x69a9ea, 0xfafaff],
   [0xbd1330, 0x21202b],
 ];
-// Staggered rows of raised armour scales or fabric stitches on a unit sphere.
-// All five panels share the surface transform of their parent body part.
-function textureSuit(surface, rows, columns, id) {
-  const armour = [
-    1, 9, 25, 31, 43, 52, 57, 58, 68, 72, 73, 74, 80, 92, 97, 98,
-  ].includes(id);
-  const tile = armour
-    ? new T.CylinderGeometry(1, 0.94, 0.22, 6).rotateX(Math.PI / 2)
-    : new T.OctahedronGeometry(1);
-  const fabric = new T.InstancedMesh(
-    tile,
-    new T.MeshStandardMaterial({
-      roughness: armour ? 0.35 : 0.64,
-      metalness: armour ? 0.48 : 0.03,
-    }),
-    rows * columns,
-  );
-  const stamp = new T.Object3D();
-  const color = surface.material.color;
-  const normal = new T.Vector3();
-  for (let row = 0; row < rows; row++) {
-    const latitude = ((row + 0.5) / rows) * 2.5 - 1.25;
-    const radius = Math.cos(latitude);
-    for (let i = 0; i < columns; i++) {
-      const a = ((i + (row % 2) * 0.5) * Math.PI * 2) / columns;
-      normal.set(
-        radius * Math.sin(a),
-        Math.sin(latitude),
-        radius * Math.cos(a),
-      );
-      stamp.position.copy(normal).multiplyScalar(1.001);
-      stamp.lookAt(normal.clone().multiplyScalar(2));
-      stamp.scale.set(
-        (radius * 2.8) / columns,
-        1.1 / rows,
-        armour ? 0.042 : 0.009,
-      );
-      stamp.updateMatrix();
-      const index = row * columns + i;
-      fabric.setMatrixAt(index, stamp.matrix);
-      fabric.setColorAt(
-        index,
-        color.clone().multiplyScalar(0.75 + 0.095 * ((row + i + id) % 5)),
-      );
-    }
-  }
-  surface.add(fabric);
-}
-
-function model(id, detailed = false) {
+function model(id) {
   const root = new T.Group(),
-    body = new T.Group();
+    body = new T.Group(),
+    head = new T.Group(),
+    arms = [];
   root.add(body);
-  let bulky = cls(id) === 5 || id === 4;
-  const [main, accent] = palettes[id];
-  let mats = new Map();
+  body.add(head);
+  const [main, accent] = palettes[id],
+    bulky = heavy.includes(id),
+    tiny = small.includes(id);
+  const steel = 0xadbccf;
+  const mats = new Map();
+  function material(color) {
+    if (!mats.has(color))
+      mats.set(
+        color,
+        new T.MeshStandardMaterial({
+          color,
+          roughness: 0.61,
+          metalness: 0.025,
+        }),
+      );
+    return mats.get(color);
+  }
+  function add(p, mesh, x, y, z) {
+    p.add(mesh);
+    mesh.position.set(x, y, z);
+    return mesh;
+  }
   function part(
-    parent,
+    p,
     color,
     x,
     y,
@@ -194,215 +175,567 @@ function model(id, detailed = false) {
     w,
     h,
     d,
-    geo = new T.SphereGeometry(1, 20, 14),
+    geo = new T.SphereGeometry(1, 24, 16),
   ) {
-    if (!mats.has(color))
-      mats.set(
-        color,
-        new T.MeshStandardMaterial({
-          color,
-          roughness: 0.33,
-          metalness: color === gold || id === 1 ? 0.35 : 0.09,
-        }),
-      );
-    let mesh = new T.Mesh(geo, mats.get(color));
-    mesh.position.set(x, y, z);
+    const mesh = add(p, new T.Mesh(geo, material(color)), x, y, z);
     mesh.scale.set(w, h, d);
-    parent.add(mesh);
     return mesh;
   }
-  function drum(p, c, y, r, h) {
-    return part(p, c, 0, y, 0, r, h, r, new T.CylinderGeometry(1, 1, 1, 64));
+  function solid(p, profile, color, x, y, z, map) {
+    const mat = map
+      ? new T.MeshStandardMaterial({ roughness: 0.68 })
+      : material(color);
+    if (map) mats.set(map, mat);
+    return add(p, printedSolid(profile, map, mat), x, y, z);
   }
-  drum(root, black, 0.09, 1.45, 0.22);
-  drum(root, accent, 0.2, 1.43, 0.08);
-  drum(root, 0x272856, 0.27, 1.34, 0.1);
-  let head = new T.Group();
-  head.position.y = 3.48;
-  body.add(head);
-  const human = [
-    3, 4, 5, 6, 7, 10, 11, 13, 14, 17, 18, 19, 31, 33, 37, 38, 39, 43, 44, 45,
-    47, 49, 50, 51, 53, 55, 58, 59, 60, 62, 63, 65, 66, 67, 68, 69, 70, 71, 74,
-    76, 77, 79, 82, 83, 85, 86, 87, 88, 89, 90, 91, 93, 96, 99,
+  function crest(p, color, shape, x, y, z, depth = 0.16) {
+    const profile = new T.Shape();
+    for (const [a, b] of shape) profile.lineTo(a, b);
+    profile.closePath();
+    const geo = new T.ExtrudeGeometry(profile, {
+      depth,
+      bevelSize: 0.026,
+      bevelThickness: 0.03,
+      bevelSegments: 3,
+    });
+    return add(p, new T.Mesh(geo, material(color)), x, y, z);
+  }
+  function drum(c, y, r, h) {
+    part(root, c, 0, y, 0, r, h, r, new T.CylinderGeometry(1, 1, 1, 64));
+  }
+  drum(black, 0.09, 1.4, 0.17);
+  drum(accent, 0.18, 1.36, 0.09);
+  drum(main, 0.237, 1.29, 0.04);
+  const helmet = [
+    1, 9, 15, 31, 36, 48, 52, 56, 57, 72, 75, 80, 92, 98,
   ].includes(id);
-  const face = [
-    4, 18, 49, 53, 62, 63, 65, 66, 68, 69, 70, 71, 74, 79, 93, 96, 99,
-  ].includes(id)
-    ? main
-    : [10, 45, 58, 83, 86].includes(id)
-      ? 0x88432d
-      : skin;
-  part(head, human ? face : main, 0, 0, 0, 1.22, 1.17, 1.04);
-  if (id === 1 || id === 80 || id === 92) {
-    part(head, accent, 0, -0.08, 0.47, 1.07, 1.02, 0.68);
-    part(head, main, 0, 0.81, 0.74, 0.45, 0.46, 0.22);
-    part(head, black, 0, -0.61, 1, 0.44, 0.04, 0.04);
-  } else if (
-    human &&
-    ![47, 63, 65, 66, 68, 70, 71, 74, 79, 86, 89, 93, 96, 99].includes(id)
-  ) {
-    const hair = [3, 14, 55, 77].includes(id)
-      ? gold
-      : [5, 7, 44, 49].includes(id)
-        ? 0x981d12
-        : [17, 39, 45, 58].includes(id)
-          ? white
-          : black;
-    if (
-      [
-        3, 5, 7, 11, 14, 18, 39, 44, 45, 49, 51, 55, 59, 62, 67, 77, 87, 88, 91,
-      ].includes(id)
-    ) {
-      for (const sign of [-1, 1])
-        part(head, hair, sign * 0.9, -0.04, -0.15, 0.39, 1.23, 0.77);
-    }
-    part(head, hair, 0, 0.71, -0.04, 1.23, 0.65, 1.09);
-    for (let i = -3; i <= 3; i++)
-      part(
-        head,
-        hair,
-        i * 0.295,
-        0.74 - Math.abs(i) * 0.045,
-        0.83 - i * i * 0.04,
-        0.32,
-        0.37,
-        0.26,
-      ).rotation.z = -0.45;
-    part(head, black, 0, -0.55, 0.9, 0.25, 0.045, 0.05);
-  }
-  let spider = id >= 21 && id <= 26;
-  if (spider) {
-    function web(points) {
-      head.add(
-        new T.Mesh(
-          new T.TubeGeometry(
-            new T.CatmullRomCurve3(points),
-            36,
-            0.014,
-            5,
-            false,
-          ),
-          new T.MeshBasicMaterial({ color: black }),
-        ),
-      );
-    }
-    function point(a, b) {
-      return new T.Vector3(
-        1.226 * Math.sin(a) * Math.cos(b),
-        1.18 * Math.sin(a) * Math.sin(b),
-        1.046 * Math.cos(a),
-      );
-    }
-    for (let j = 0; j < 12; j++)
-      web(
-        Array.from({ length: 16 }, (_, i) =>
-          point(i * 0.17, (j * Math.PI) / 6),
-        ),
-      );
-    for (let j = 1; j <= 6; j++)
-      web(
-        Array.from({ length: 49 }, (_, i) =>
-          point(
-            j * 0.35 + 0.045 * Math.cos((i * Math.PI) / 2),
-            (i * Math.PI) / 24,
-          ),
-        ),
-      );
-  }
-  let arms = [];
-  for (let s of [-1, 1]) {
-    let eye = (c, z, w, h) => {
-      let a = part(head, c, s * 0.505, 0, z, w, h, 0.12);
-      a.rotation.y = s * 0.37;
-      a.rotation.z = s * (spider ? 0.74 : 0.26);
-    };
-    if (id === 1 || id === 80 || id === 92) {
-      eye(black, 1.075, 0.423, 0.153);
-      eye(0xc3fdff, 1.125, 0.35, 0.092);
-    } else if (human || id === 4) {
-      eye(black, 0.955, 0.176, 0.26);
-      part(head, white, s * 0.51, 0.09, 1.07, 0.055, 0.06, 0.03);
-      part(head, black, s * 0.5, 0.3, 0.94, 0.32, 0.07, 0.07).rotation.z =
-        s * 0.28;
-    } else {
-      eye(black, 0.96, 0.365, 0.61);
-      eye(white, 1.015, 0.28, 0.5);
-    }
-    if ([1, 9, 15, 16, 20, 25, 35, 48, 72, 75, 98].includes(id))
-      part(head, accent, s * 1.16, 0, 0, 0.18, 0.44, 0.44);
-    if (id === 12 || id === 41 || id === 91)
-      part(
-        head,
-        main,
-        s * 0.82,
-        1,
-        0,
-        0.33,
-        0.95,
-        0.27,
-        new T.ConeGeometry(1, 1, 24),
-      ).rotation.z = -s * 0.33;
-    part(body, accent, s * 0.38, 1, 0, 0.286, 0.65, 0.31).rotation.z = s * 0.14;
-
-    let arm = new T.Group();
-    body.add(arm);
-    arms.push(arm);
-    arm.position.set(s * 0.65, 2, 0);
-    arm.rotation.z = s * 0.34;
-    part(arm, accent, 0, -0.32, 0, 0.26, 0.54, 0.28);
-
-    let size = bulky ? 0.53 : 0.36;
-    part(arm, main, 0, -0.83, 0.31, size, size, size);
-    for (let i = -1; i < 2; i++)
-      part(arm, main, i * 0.15, -0.8, 0.31 + size * 0.8, 0.106, 0.13, 0.12);
-  }
-  const torso = part(
-    body,
-    main,
+  const jaw = helmet || bulky;
+  head.position.y = bulky ? 3.55 : 3.5;
+  const size = bulky ? 0.94 : tiny ? 1.08 : 1;
+  const skull = solid(
+    head,
+    [
+      [-1.16, 0, 0],
+      [-1.14, 0.35, 0.38, 0.12],
+      [-1.08, 0.63, 0.59, 0.12],
+      [-0.91, jaw ? 1.07 : 0.91, 0.8, 0.09],
+      [-0.66, jaw ? 1.19 : 1.11, 0.97, 0.06],
+      [-0.37, 1.23, 1.075, 0.02],
+      [0.04, 1.27, 1.12],
+      [0.45, 1.23, 1.07],
+      [0.71, 1.1, 0.96],
+      [0.94, 0.89, 0.8],
+      [1.11, 0.55, 0.5],
+      [1.19, 0, 0],
+    ],
+    white,
     0,
-    1.77,
     0,
-    bulky ? 0.93 : 0.69,
-    0.79,
-    0.48,
-    new T.SphereGeometry(1, 64, 40),
+    0,
+    facePrint(id, main, accent),
   );
-  if (detailed) textureSuit(torso, 64, 64, id);
-  drum(body, accent, 1.32, 0.56, 0.13);
-  part(body, black, 0, 1.95, 0.46, 0.26, 0.26, 0.075);
-  part(body, id === 1 ? 0x9afaff : accent, 0, 1.95, 0.51, 0.194, 0.194, 0.063);
-  if (spider) {
-    for (let s of [-1, 1])
-      for (let i = -1; i <= 1; i++)
-        part(
-          body,
-          black,
-          s * 0.18,
-          1.95 + i * 0.13,
-          0.55,
-          0.2,
-          0.024,
-          0.025,
-        ).rotation.z = s * i * 0.56;
-    part(body, black, 0, 1.95, 0.57, 0.09, 0.21, 0.04);
+  skull.scale.set(size, helmet ? 1.025 : 0.97, size);
+  const hair = hairColor(id);
+  if (hair !== null) {
+    const long = longHair.includes(id);
+    solid(
+      head,
+      [
+        [-0.65, 0.04, 0.04],
+        [-0.25, 1.08, 0.72],
+        [0.46, 1.28, 1.07],
+        [0.91, 1.17, 0.99],
+        [1.19, 0.81, 0.72],
+        [1.33, 0.01, 0.01],
+      ],
+      hair,
+      0,
+      0.03,
+      -0.18,
+    );
+    if (long)
+      for (const sign of [-1, 1]) {
+        const lock = solid(
+          head,
+          [
+            [-1.62, 0.01, 0.01],
+            [-1.4, 0.43, 0.54],
+            [-0.1, 0.42, 0.69],
+            [0.58, 0.34, 0.54],
+            [1, 0.01, 0.01],
+          ],
+          hair,
+          0.97 * sign,
+          0,
+          -0.32,
+        );
+        lock.rotation.z = 0.15 * sign;
+      }
+    const fringe = bulky
+      ? [
+          [-1.23, 0.29],
+          [-1.27, 1.04],
+          [-0.77, 0.98],
+          [-0.94, 1.3],
+          [-0.18, 1.14],
+          [0.1, 1.34],
+          [0.53, 1.16],
+          [1.19, 1.23],
+          [1.26, 0.27],
+          [0.86, 0.64],
+          [0.39, 0.44],
+          [0.12, 0.64],
+          [-0.32, 0.4],
+          [-0.74, 0.67],
+        ]
+      : [
+          [-1.2, 0.2],
+          [-1.31, 0.92],
+          [-0.82, 1.04],
+          [-0.95, 1.3],
+          [-0.16, 1.21],
+          [0.73, 1.4],
+          [0.59, 1.21],
+          [1.39, 0.99],
+          [1.08, 0.91],
+          [1.2, 0.35],
+          [0.7, 0.68],
+          [0.43, 0.44],
+          [0.28, 0.74],
+          [-0.61, 0.27],
+          [-0.45, 0.65],
+          [-0.89, 0.57],
+        ];
+    const style =
+      longHair.includes(id) && id !== 3
+        ? [
+            [-1.23, -0.25],
+            [-1.37, 0.65],
+            [-0.97, 1.08],
+            [-0.48, 1.32],
+            [0.29, 1.3],
+            [0.94, 1.21],
+            [1.27, 0.61],
+            [1.22, -0.19],
+            [0.93, 0.45],
+            [0.64, 0.68],
+            [0.14, 0.89],
+            [-0.19, 0.6],
+            [-0.76, 0.35],
+            [-0.61, 0.6],
+            [-0.98, 0.48],
+          ]
+        : fringe;
+    const cut = [5, 7, 44, 45, 49, 59, 62, 67, 77, 88, 94].includes(id)
+      ? [
+          [-1.27, -0.33],
+          [-1.36, 0.56],
+          [-1.12, 1.04],
+          [-0.51, 1.39],
+          [0.36, 1.4],
+          [1.06, 1.09],
+          [1.34, 0.54],
+          [1.27, -0.33],
+          [0.85, 0.51],
+          [0.33, 0.78],
+          [0, 0.53],
+          [-0.39, 0.8],
+          [-0.91, 0.47],
+        ]
+      : [11, 13, 19, 31, 50, 76, 82, 83, 90].includes(id)
+        ? [
+            [-1.15, 0.07],
+            [-1.26, 0.63],
+            [-0.89, 1.15],
+            [-0.33, 1.31],
+            [0.2, 1.29],
+            [0.74, 1.46],
+            [0.62, 1.25],
+            [1.23, 1.12],
+            [1.26, 0.57],
+            [1.06, 0.07],
+            [0.85, 0.62],
+            [0.05, 0.51],
+            [-0.43, 0.69],
+            [-0.95, 0.6],
+          ]
+        : style;
+    const tuft = crest(head, hair, cut, 0, 0, 0.66, 0.32);
+    tuft.scale.x = id % 2 ? -1 : 1;
+    if (id === 51)
+      crest(
+        head,
+        white,
+        [
+          [-0.31, 1.24],
+          [0.03, 0.65],
+          [0.35, 0.55],
+          [0.23, 1.24],
+        ],
+        0,
+        0,
+        1.02,
+      );
   }
-  if (id === 2) {
-    let shield = new T.Group();
-    body.add(shield);
-    shield.position.set(-0.92, 1.4, 0.78);
-    [red, white, red, blue].forEach((c, i) =>
-      part(shield, c, 0, 0, i * 0.06, 0.86 - i * 0.15, 0.86 - i * 0.15, 0.13),
+  const boots = [
+    2, 3, 8, 10, 14, 15, 21, 25, 41, 43, 44, 51, 72, 76, 77,
+  ].includes(id)
+    ? accent
+    : main;
+  const glove = [2, 3, 8, 14, 41, 43, 50, 51, 72].includes(id) ? accent : main;
+  const bare = [4, 18, 33, 34, 46, 63, 65, 66, 79, 96, 99].includes(id);
+  const width = bulky ? 1.08 : tiny ? 0.52 : 0.7;
+  const chest = solid(
+    body,
+    [
+      [1.02, 0.23, 0.28],
+      [1.14, 0.43, 0.33],
+      [1.44, 0.47, 0.36],
+      [1.78, 0.61, 0.44],
+      [2.07, 0.74, 0.49],
+      [2.22, 0.7, 0.42],
+      [2.37, 0.31, 0.29],
+      [2.4, 0.01, 0.01],
+    ],
+    white,
+    0,
+    0,
+    0,
+    suitPrint(id, main, accent),
+  );
+  chest.scale.set(width / 0.7, 1, bulky ? 1.45 : 1);
+  for (const s of [-1, 1]) {
+    const leg = solid(
+      body,
+      [
+        [-0.55, 0.18, 0.185],
+        [-0.05, 0.21, 0.23],
+        [0.46, 0.25, 0.24],
+      ],
+      bare ? accent : main,
+      s * width * 0.52,
+      0.88,
+      0,
+    );
+    leg.rotation.z = s * 0.245;
+    const shoe = solid(
+      body,
+      [
+        [0, 0.29, 0.38, 0.085],
+        [0.04, 0.32, 0.43, 0.11],
+        [0.18, 0.324, 0.437, 0.12],
+        [0.32, 0.288, 0.31, 0.035],
+        [0.54, 0.22, 0.23],
+        [0.57, 0.21, 0.21],
+      ],
+      boots,
+      s * (width * 0.52 + 0.13),
+      0.253,
+      0.04,
+    );
+    shoe.rotation.y = s * 0.21;
+    if (bulky) shoe.scale.set(1.35, 1.04, 1.28);
+    const arm = add(body, new T.Group(), s * width * 0.88, 2.1, 0);
+    arms.push(arm);
+    arm.rotation.z = s * 0.31;
+    const muscle = bulky ? 1.76 : 1;
+    const mechanical = (id === 11 || id === 58) && s === 1;
+    const sleeve = solid(
+      arm,
+      [
+        [-0.8, 0.16, 0.16, 0.12],
+        [-0.55, 0.19, 0.19, 0.04],
+        [-0.29, 0.23, 0.23],
+        [0, 0.26, 0.265],
+        [0.14, 0.2, 0.2],
+        [0.225, 0.01, 0.01],
+      ],
+      mechanical ? steel : main,
+      0,
+      0,
+      0,
+    );
+    sleeve.scale.set(muscle, 1, muscle);
+    const forearm = solid(
+      arm,
+      [
+        [-1.02, 0.21, 0.21, 0.2],
+        [-0.87, 0.24, 0.24, 0.15],
+        [-0.52, 0.27, 0.27, 0.03],
+      ],
+      mechanical ? steel : glove,
+      0,
+      0,
+      0,
+    );
+    forearm.scale.set(muscle, 1, muscle);
+    const fist = solid(
+      arm,
+      [
+        [-0.29, 0.03, 0.02],
+        [-0.24, 0.23, 0.24],
+        [-0.11, 0.29, 0.29],
+        [0.13, 0.29, 0.28],
+        [0.265, 0.2, 0.2],
+        [0.29, 0.02, 0.02],
+      ],
+      glove,
+      0,
+      -1,
+      0.24,
+    );
+    fist.scale.setScalar(muscle);
+    part(
+      arm,
+      glove,
+      -s * 0.215 * muscle,
+      -0.92,
+      0.24 + 0.21 * muscle,
+      0.11 * muscle,
+      0.168 * muscle,
+      0.115 * muscle,
+    );
+    if (helmet || [12, 41, 81, 64, 30, 91, 7, 94, 69].includes(id)) {
+      if ([1, 9, 15, 52, 57, 72, 80, 92, 98].includes(id))
+        part(head, main, s * 1.2, 0.02, 0, 0.16, 0.35, 0.3);
+      if ([12, 41, 64, 30, 81, 7, 94].includes(id)) {
+        const h = id === 81 ? 0.29 : id === 41 ? 0.94 : 0.65;
+        const crestShape = [
+          [0.53, 0.56],
+          [id === 41 ? 1.56 : 1.08, 0.78 + h],
+          [1.16, 0.26],
+          [0.81, 0.06],
+        ];
+        crest(
+          head,
+          id === 41 ? black : main,
+          crestShape.map(([x, y]) => [x * s, y]),
+          0,
+          0,
+          id === 41 ? 0.69 : 0.1,
+          0.28,
+        );
+      }
+      if (id === 91 || id === 94 || id === 75) {
+        const curve = new T.CatmullRomCurve3([
+          new T.Vector3(s * 0.55, 0.61, 0.44),
+          new T.Vector3(s * 1.16, 1, 0.34),
+          new T.Vector3(s * 1.21, 1.4, -0.11),
+          new T.Vector3(s * 0.93, 1.56, -0.26),
+        ]);
+        part(
+          head,
+          id === 91 ? gold : accent,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          new T.TubeGeometry(curve, 24, 0.125, 12),
+        );
+      }
+    }
+    if ([3, 10, 16, 37].includes(id)) {
+      if (id === 3)
+        crest(
+          head,
+          steel,
+          [
+            [s * 0.98, 0.2],
+            [s * 1.61, 1.07],
+            [s * 1.46, 0.38],
+            [s * 1.21, 0.04],
+          ],
+          0,
+          0,
+          0.04,
+        );
+      else
+        for (let k = 0; k < 5; k++)
+          part(
+            body,
+            k % 2 === 0 ? accent : steel,
+            s * (1.39 - k * 0.045),
+            2.44 - k * 0.28,
+            -0.63,
+            0.22,
+            1.06,
+            0.112,
+          ).rotation.z = -s * (0.81 + k * 0.085);
+    }
+  }
+  if ([23, 80, 20, 73].includes(id)) {
+    const hood = part(head, main, 0, 0.05, -0.34, 1.47, 1.39, 1.21);
+    hood.rotation.x = 0.14;
+  }
+  if (id === 7 || id === 45) {
+    const color = id === 7 ? red : gold;
+    crest(
+      head,
+      color,
+      [
+        [-1.19, 1.2],
+        [-0.49, 0.75],
+        [0, 0.99],
+        [0.49, 0.75],
+        [1.19, 1.2],
+        [0.91, 0.35],
+        [0.35, 0.55],
+        [0, 0.27],
+        [-0.35, 0.55],
+        [-0.91, 0.35],
+      ],
+      0,
+      0,
+      1.05,
+      0.06,
     );
   }
+  if (id === 30) {
+    crest(
+      head,
+      accent,
+      [
+        [-1.2, 0.44],
+        [-0.86, 1.3],
+        [0, 1.5],
+        [1.64, 0.95],
+        [1.32, 1.01],
+        [0.49, 0.83],
+        [-0.51, 0.75],
+      ],
+      0,
+      0,
+      0.84,
+    );
+  }
+  if ([34, 40, 53, 64, 96].includes(id)) {
+    const tail = new T.CatmullRomCurve3([
+      new T.Vector3(0, 1.25, -0.32),
+      new T.Vector3(-1.2, 0.6, -1),
+      new T.Vector3(-1.78, 1.62, -0.67),
+      new T.Vector3(-1.83, 2.56, 0.04),
+      new T.Vector3(-1.48, 2.9, 0.32),
+    ]);
+    part(
+      body,
+      main,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      new T.TubeGeometry(tail, 40, id === 53 ? 0.07 : 0.18, 12),
+    );
+    if (id === 40)
+      part(
+        body,
+        accent,
+        -1.49,
+        2.79,
+        0.33,
+        0.25,
+        0.61,
+        0.23,
+        new T.ConeGeometry(1, 1, 12),
+      ).rotation.z = Math.PI;
+  }
+  if (id === 67)
+    for (const s of [-1, 1]) {
+      bar(head, black, 0.46 * s, 1.14, 0.3, 0.065, 0.77, 0.09, -0.4 * s);
+      part(head, accent, 0.61 * s, 1.48, 0.3, 0.104, 0.113, 0.1);
+    }
+  if (id === 47) {
+    for (const s of [-1, 1]) {
+      const wheel = part(
+        body,
+        black,
+        s * 0.83,
+        0.65,
+        0,
+        1,
+        1,
+        1,
+        new T.TorusGeometry(0.65, 0.104, 8, 32),
+      );
+      wheel.rotation.y = Math.PI / 2;
+    }
+    bar(body, 0x4478aa, 0, 1, -0.55, 1.55, 1.81, 0.21);
+  }
+  if (id === 36 || id === 69)
+    crest(
+      head,
+      id === 69 ? red : steel,
+      [
+        [-0.2, 0.58],
+        [0, 1.45],
+        [0.2, 0.58],
+      ],
+      0,
+      0,
+      0.79,
+    );
+  if (id === 78 || id === 95 || id === 84)
+    for (let i = -2; i <= 2; i++)
+      crest(
+        head,
+        i % 2 ? gold : 0xff6011,
+        [
+          [-0.39, 0.48],
+          [0.15, 1.73 - Math.abs(i) * 0.21],
+          [0.33, 0.42],
+        ],
+        i * 0.42,
+        0,
+        0.1,
+      );
+  if (id === 2) {
+    const shield = add(arms[0], new T.Group(), -0.22, -0.81, 0.63);
+    for (const [j, color] of [red, white, red, blue].entries())
+      part(
+        shield,
+        color,
+        0,
+        0,
+        j * 0.05,
+        0.855 - j * 0.15,
+        0.855 - j * 0.15,
+        0.138,
+      );
+    crest(
+      shield,
+      white,
+      Array.from({ length: 10 }, (_, j) => {
+        const r = j % 2 ? 0.137 : 0.323;
+        return [
+          r * Math.sin((Math.PI * j) / 5),
+          r * Math.cos((Math.PI * j) / 5),
+        ];
+      }),
+      0,
+      0,
+      0.267,
+      0.012,
+    );
+    shield.rotation.x = 0.48;
+  }
+
   // Accessories follow the head, the torso or the attacking hand.
   function bar(parent, color, x, y, z, w, h, d, tilt = 0) {
     const piece = part(parent, color, x, y, z, w, h, d, new T.BoxGeometry());
     piece.rotation.z = tilt;
     return piece;
   }
-  const steel = 0xa5b4cb;
-  if ([3, 7, 8, 13, 20, 30, 48, 57, 73, 80, 91, 94, 97].includes(id)) {
-    const cloth = id === 3 || id === 13 ? red : main;
+
+  if ([3, 7, 8, 13, 20, 30, 35, 45, 48, 57, 73, 80, 91, 94, 97].includes(id)) {
+    const cloth =
+      id === 3 || id === 13
+        ? red
+        : id === 30 || id === 35 || id === 48
+          ? accent
+          : main;
     const cape = part(body, cloth, 0, 1.44, -0.56, 1.08, 1.14, 0.22);
     cape.rotation.x = 0.21;
     for (const sign of [-1, 1]) {
@@ -410,6 +743,72 @@ function model(id, detailed = false) {
       part(body, cloth, sign * 0.78, 1.52, -0.5, 0.28, 1.14, 0.16).rotation.z =
         sign * 0.28;
     }
+  }
+  if ([13, 35, 45, 73, 94].includes(id)) {
+    for (const s of [-1, 1])
+      crest(
+        body,
+        id === 13 ? red : id === 35 ? accent : main,
+        [
+          [0.18, 2.21],
+          [1.45, 2.94],
+          [1.18, 2.04],
+          [1.47, 0.25],
+          [0.27, 0.77],
+        ].map(([x, y]) => [x * s, y]),
+        0,
+        0,
+        -0.67,
+        0.15,
+      );
+  }
+  if (id === 91 || id === 94 || id === 75) {
+    for (const s of [-1, 1]) {
+      if (id === 75)
+        crest(
+          head,
+          accent,
+          [
+            [0.83, 0.23],
+            [1.34, -0.06],
+            [1.72, 1.66],
+            [1.1, 1.24],
+          ].map(([x, y]) => [x * s, y]),
+          0,
+          0,
+          0.73,
+          0.22,
+        );
+      else
+        for (let j = 0; j < (id === 94 ? 3 : 1); j++)
+          crest(
+            head,
+            id === 91 ? gold : 0x0d352e,
+            [
+              [0.2, 0.53],
+              [0.6, 1.02],
+              [0.86 + j * 0.55, 2.13 - j * 0.49],
+              [0.86 + j * 0.12, 0.91],
+              [1.22, 0.3],
+            ].map(([x, y]) => [x * s, y]),
+            0,
+            0,
+            0.95 - j * 0.19,
+            0.14,
+          );
+    }
+  }
+  if (id === 35) {
+    const orb = new T.Mesh(
+      new T.SphereGeometry(1.33, 48, 36),
+      new T.MeshPhongMaterial({
+        color: 0xabfaff,
+        transparent: true,
+        opacity: 0.48,
+        shininess: 75,
+      }),
+    );
+    add(head, orb, 0, 0, 0);
   }
   if (id === 3) {
     bar(arms[1], 0x663516, 0.18, -0.53, 0.69, 0.13, 1.47, 0.13);
@@ -439,10 +838,6 @@ function model(id, detailed = false) {
     for (const arm of arms)
       for (let k = -1; k <= 1; k++)
         part(arm, steel, k * 0.15, -0.88, 1.06, 0.046, 0.067, 0.71);
-  }
-  if ([6, 31, 43, 58, 61, 83].includes(id)) {
-    bar(head, black, 0, 0.015, 0.996, 1.83, 0.37, 0.22);
-    bar(head, id === 43 ? red : accent, 0, 0.015, 1.115, 1.72, 0.15, 0.05);
   }
   if (id === 31 || id === 25) {
     for (const s of [-1, 1])
@@ -509,21 +904,7 @@ function model(id, detailed = false) {
       part(head, accent, k * 0.33, 1.3, 0.09, 0.16, 0.08, 0.13);
     }
   }
-  if (id === 99) {
-    part(head, white, 0, -0.41, 0.53, 1.11, 0.73, 0.64);
-    part(head, 0x59203b, 0, -0.35, 1.1, 0.63, 0.32, 0.1);
-    for (let k = -3; k <= 3; k++)
-      part(
-        head,
-        white,
-        k * 0.145,
-        -0.23,
-        1.21,
-        0.076,
-        0.16,
-        0.08,
-        new T.ConeGeometry(1, 1, 8),
-      ).rotation.z = Math.PI;
+  if (id === 99)
     part(
       head,
       main,
@@ -535,149 +916,28 @@ function model(id, detailed = false) {
       0.49,
       new T.ConeGeometry(1, 1, 12),
     );
-  }
-
-  // Tailored seams, boots, wrist guards and a faction badge.
-  const trim = bulky ? steel : accent;
-  for (const s of [-1, 1]) {
-    const arm = arms[s === -1 ? 0 : 1];
-    const boot = part(
-      body,
-      main,
-      s * 0.44,
-      0.61,
-      0.12,
-      0.38,
-      0.34,
-      0.51,
-      new T.SphereGeometry(1, 40, 28),
-    );
-    const pad = part(
-      arm,
+  if (id === 6) {
+    const curve = new T.CatmullRomCurve3([
+      new T.Vector3(0.12, -1.99, 0.65),
+      new T.Vector3(0.43, -0.99, 0.65),
+      new T.Vector3(0.12, 0.23, 0.65),
+    ]);
+    part(
+      arms[1],
       main,
       0,
       0,
       0,
-      0.34,
-      0.34,
-      0.38,
-      new T.SphereGeometry(1, 40, 28),
+      1,
+      1,
+      1,
+      new T.TubeGeometry(curve, 30, 0.058, 10),
     );
-    if (detailed) {
-      textureSuit(boot, 32, 32, id);
-      textureSuit(pad, 32, 32, id);
-    }
-    part(body, black, s * 0.44, 0.398, 0.14, 0.38, 0.115, 0.51);
-    for (const y of [0.59, 0.68])
-      bar(body, trim, s * 0.44, y, 0.621, 0.32, 0.038, 0.04, s * 0.14);
-    part(body, trim, s * 0.405, 0.98, 0.251, 0.217, 0.211, 0.106);
-    bar(body, black, s * 0.405, 0.98, 0.36, 0.21, 0.046, 0.025, -s * 0.28);
-    for (const y of [-0.28, -0.42]) drum(arm, trim, y, 0.282, 0.073);
-    part(arm, accent, -s * 0.256, -0.78, 0.55, 0.16, 0.19, 0.138);
-    for (const y of [1.32, 1.51, 1.7]) {
-      bar(body, trim, s * 0.4, y, 0.39, 0.27, 0.062, 0.068, s * 0.45);
-    }
-    if ([5, 6, 10, 11, 31, 39, 42, 58, 61, 82, 83, 100].includes(id)) {
-      bar(body, black, s * 0.49, 1.35, 0.4, 0.226, 0.34, 0.19);
-      bar(body, accent, s * 0.49, 1.417, 0.5, 0.23, 0.107, 0.055);
-    }
-    if ([1, 9, 25, 80, 92, 98].includes(id)) {
-      for (let i = 0; i < 3; i++) {
-        bar(
-          head,
-          black,
-          s * (0.7 - i * 0.055),
-          -0.36 - i * 0.092,
-          0.97,
-          0.21,
-          0.03,
-          0.065,
-          s * 0.23,
-        );
-      }
-      part(
-        arm,
-        0x96ffff,
-        0,
-        -0.8,
-        0.31 + (bulky ? 0.53 : 0.36),
-        0.136,
-        0.136,
-        0.05,
-      );
-    }
-    if ([10, 16, 37, 45].includes(id)) {
-      for (let k = 0; k < 5; k++) {
-        part(
-          body,
-          k % 2 === 0 ? accent : steel,
-          s * (1.39 - k * 0.045),
-          2.44 - k * 0.28,
-          -0.63,
-          0.22,
-          1.06,
-          0.112,
-        ).rotation.z = -s * (0.81 + k * 0.085);
-      }
-    }
-    if ([27, 28, 29].includes(id)) {
-      part(head, black, 0, -0.48, 0.945, 0.72, 0.243, 0.12);
-      for (let tooth = 0; tooth < 6; tooth++) {
-        part(
-          head,
-          white,
-          s * (tooth + 0.5) * 0.096,
-          -0.407,
-          0.991,
-          0.06,
-          0.22,
-          0.08,
-          new T.ConeGeometry(1, 1, 9),
-        ).rotation.z = Math.PI;
-      }
-    }
+    bar(arms[1], white, 0.12, -0.87, 0.65, 0.02, 2.2, 0.02);
   }
-  bar(body, black, 0, 1.32, 0.532, 0.41, 0.218, 0.064);
-  bar(body, trim, 0, 1.32, 0.581, 0.28, 0.139, 0.054);
-  if (id === 1 || id === 9 || id === 98) {
-    for (let k = 0; k < 12; k++) {
-      const a = (k * Math.PI) / 6;
-      bar(
-        body,
-        white,
-        0.21 * Math.sin(a),
-        1.95 + 0.21 * Math.cos(a),
-        0.554,
-        0.031,
-        0.07,
-        0.021,
-        -a,
-      );
-    }
-  }
-  if (id === 2 || id === 14 || id === 11) {
-    const star = new T.Shape();
-    for (let j = 0; j < 10; j++) {
-      const radius = j % 2 === 0 ? 0.34 : 0.145,
-        angle = (j * Math.PI) / 5;
-      const x = Math.sin(angle) * radius,
-        y = Math.cos(angle) * radius;
-      if (j === 0) star.moveTo(x, y);
-      else star.lineTo(x, y);
-    }
-    star.closePath();
-    const relief = new T.ExtrudeGeometry(star, {
-      depth: 0.028,
-      bevelEnabled: false,
-    });
-    part(body, white, 0, 1.95, 0.573, 1, 1, 1, relief);
-    if (id === 2) part(body, white, -0.92, 1.4, 1.087, 1, 1, 1, relief);
-  }
-  if (id >= 41 && id <= 59 && id !== 42) {
-    for (const s of [-1, 1])
-      bar(body, black, 0, 1.95, 0.579, 0.075, 0.41, 0.032, s * 0.785);
-  }
-
+  if ([41, 91, 94, 75, 78, 95, 84, 67, 30].includes(id))
+    head.scale.setScalar(0.91);
+  if (tiny) body.scale.setScalar(0.88);
   root.userData = { head, arms, body, id, flashMaterials: [...mats.values()] };
   return root;
 }
@@ -729,11 +989,11 @@ export function show(kind, ids) {
   canvas.hidden = !renderer || !ids.length;
   document.querySelector("#fallback").innerHTML = renderer
     ? ""
-    : ids.map((id) => '<img src="/' + id + '.webp">').join("");
+    : ids.map((id) => `<img src="/toy-${id}.webp">`).join("");
   if (!renderer) return;
   figures = ids.map((id, i) => {
     if (keep(i)) return previous[i];
-    let f = model(id, kind === "solo" && !boxed);
+    let f = model(id);
     if (boxed) f = wrapFigure(f, id, palettes[id][0]);
     scene.add(f);
     f.userData.kind = kind;
@@ -854,11 +1114,11 @@ function render(now) {
   figures.forEach((f, i) => {
     let side = i === 0 ? -1 : i === 1 ? 1 : 0;
     let menu = mode === "menu",
-      solo = mode === "solo" || mode === "cinema";
+      solo = mode === "solo";
     let { body, head, arms, birth, boxed } = f.userData;
     let scale = menu ? (i === 2 ? 1.06 : 0.88) : 0.95;
     f.position.set(
-      solo ? 0 : side * (menu ? 3.25 : 2.05),
+      solo ? 0 : side * (menu ? 3.25 : 2.02),
       boxed ? -2.85 : zoom ? -1.95 : -2.37 + (menu && side ? 0.49 : 0),
       menu && !side ? 1.9 : 0,
     );
@@ -867,17 +1127,8 @@ function render(now) {
     );
     f.rotation.y = solo
       ? (angle ?? (boxed ? -0.34 : Math.sin(now * 0.0008) * 0.45))
-      : -side * (menu ? 0.37 : 0.78);
+      : -side * (menu ? 0.31 : 0.56);
     if (mode === "battle") return animateFighter(f, now, side);
-    if (mode === "cinema") {
-      const speaking = now - birth < 1900;
-      head.rotation.x = speaking ? 0.056 * Math.sin(now * 0.012) : 0;
-      arms[0].rotation.x = speaking
-        ? -1.4 + Math.sin(now * 0.007) * 0.39
-        : -0.72;
-      arms[1].rotation.x = -0.64;
-      return;
-    }
     head.rotation.y = 0.09 * Math.sin(i + now * 0.002);
     body.rotation.x = -0.035;
     arms.forEach(
@@ -896,62 +1147,4 @@ function dispose(root) {
     m.material?.dispose();
     if (m.isInstancedMesh) m.dispose();
   });
-}
-// Reuse the idle WebGL context to render only visible items on the shop wall.
-const previews = new Map();
-const pending = new Set();
-let scheduled = false;
-const shelfObserver = new IntersectionObserver((entries) => {
-  for (const entry of entries) {
-    if (entry.isIntersecting) pending.add(entry.target);
-    else pending.delete(entry.target);
-  }
-  if (!scheduled && pending.size) {
-    scheduled = true;
-    requestAnimationFrame(renderPreview);
-  }
-});
-export function stockShelf() {
-  shelfObserver.disconnect();
-  pending.clear();
-  if (!renderer) return;
-  for (const img of document.querySelectorAll(".toyWindow img")) {
-    const id = Number(img.dataset.model);
-    if (previews.has(id)) img.src = previews.get(id);
-    else shelfObserver.observe(img);
-  }
-}
-function renderPreview() {
-  scheduled = false;
-  if (figures.length || !pending.size) return;
-  const img = pending.values().next().value;
-  pending.delete(img);
-  shelfObserver.unobserve(img);
-  if (img.isConnected) {
-    const id = Number(img.dataset.model);
-    const f = model(id);
-    f.position.y = -2.4;
-    f.rotation.y = -0.32;
-    f.userData.arms.forEach((a) => (a.rotation.x = -0.42));
-    scene.add(f);
-    const preview = new T.OrthographicCamera(
-      -2.35,
-      2.35,
-      2.75,
-      -2.75,
-      0.1,
-      100,
-    );
-    preview.position.set(0, 2, 20);
-    preview.lookAt(0, 0, 0);
-    renderer.setSize(235, 275, false);
-    renderer.render(scene, preview);
-    img.src = canvas.toDataURL("image/webp", 0.9);
-    previews.set(id, img.src);
-    dispose(f);
-  }
-  if (pending.size) {
-    scheduled = true;
-    requestAnimationFrame(renderPreview);
-  }
 }

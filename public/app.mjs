@@ -12,9 +12,11 @@ import {
   skill,
   front,
 } from "./core.mjs";
-import { chapters } from "./story.mjs";
+import { episode, cups as areas } from "./story.mjs";
+import { localTeams, opponent, trainSquad } from "./league.mjs";
+import { adventure } from "./adventure.mjs";
 import { effects, combatEvents } from "./combat.mjs";
-import { show, stockShelf, magnify, pose } from "./models.mjs";
+import { show, magnify, pose } from "./models.mjs";
 const $ = (s) => document.querySelector(s),
   main = $("main");
 const fresh = (id) => ({
@@ -40,7 +42,7 @@ const p = JSON.parse(localStorage.figures || "null") || {
 };
 const save = () => (localStorage.figures = JSON.stringify(p));
 const coin = '<span class="coin">A</span> ';
-const image = (id) => '<img class=face src="/' + id + '.webp">';
+const image = (id) => '<img class=face src="/toy-' + id + '.webp">';
 const btn = (label, key, c = "") =>
   '<button class="' + c + '" data-go="' + key + '">' + label + "</button>";
 const colors = [
@@ -50,22 +52,6 @@ const colors = [
   "#ff836e",
   "#67ddff",
   "#ffcb43",
-];
-const boss = () => special[p.stage] || 80;
-const areas = [
-  "Крыши Манхэттена",
-  "Институт Икс",
-  "Космический кубок",
-  "Завод роботов",
-  "Замок Дума",
-];
-const story = [
-  "Над городом открылся разлом. Гоблин продаёт обломки разведчика на турнире. Забери его передатчик.",
-  "На передатчике координаты школы мутантов. Магнето перехватил сигнал вторжения.",
-  "Сигнал идёт с орбиты. У Таноса есть карта кораблей.",
-  "Флот пуст! Роботами управляет Альтрон с Земли. Найди терминал запуска.",
-  "На терминале герб Латверии. Дум откроет портал в полночь. Выиграй последний турнир и отключи портал!",
-  "Портал закрыт. Ты спас Землю! Теперь можно собрать всю коллекцию.",
 ];
 let view = "",
   timer,
@@ -87,6 +73,7 @@ function toast(msg) {
 }
 function screen(v, html, models = []) {
   clearInterval(timer);
+  campaign.close();
   view = v;
   main.className = "";
   document.body.className = v;
@@ -144,136 +131,37 @@ function menu() {
 }
 const hour = () => Math.floor(p.time / 60);
 const night = () => hour() < 6 || hour() >= 18;
-const places = [
-  ["Магазин", "day", 103, "06–18"],
-  ["Арена", "arena", 106, "Турнир"],
-  ["Лунная лавка", "night", 104, "18–06"],
-  ["Отель", "hotel", 105, "Смена времени"],
-  ["База", "base", 102, "Коллекция"],
-  ["Тренировка", "train", 41, "Бой с ИИ"],
-  ["Лаборатория", "lab", 92, "Улучшения"],
-  ["Аркада", "arcade", 99, "Мини-игра"],
-  ["Онлайн", "net", 42, "Дуэль"],
-];
-let target;
+const campaign = adventure({
+  p,
+  save,
+  screen,
+  page,
+  btn,
+  coin,
+  toast,
+  go,
+  grant,
+  startMatch: () => {
+    practice = false;
+    localBattle();
+  },
+});
 function town() {
-  target = null;
-  screen(
-    "town",
-    "<div id=world>" +
-      [0, 1, 2, 3]
-        .map(
-          (i) =>
-            '<div class=road style="top:' +
-            (i * 305 + 40) +
-            'px;width:100%;height:90px"></div><div class=road style="left:' +
-            (i * 315 + 50) +
-            'px;height:100%;width:90px"></div>',
-        )
-        .join("") +
-      places
-        .map(
-          ([label, key, img, n], i) =>
-            '<button class=block data-place="' +
-            i +
-            '" style="left:' +
-            (175 + (i % 3) * 315) +
-            "px;top:" +
-            (150 + Math.floor(i / 3) * 305) +
-            'px"><img src="' +
-            img +
-            '.webp"><span>' +
-            label +
-            "<small>" +
-            n +
-            "</small></span></button>",
-        )
-        .join("") +
-      '<img id=avatar src="' +
-      p.squad[0] +
-      '.webp"></div><header>' +
-      btn("II", "pause") +
-      "<span class=coins>" +
-      coin +
-      p.coins +
-      "</span>" +
-      btn("А", "base", "gold") +
-      "</header><footer>" +
-      btn("‹ Задания", "quests") +
-      "<span id=clock></span>" +
-      btn("Онлайн ›", "net") +
-      "</footer>",
-  );
-  main.className = "map";
-  function draw() {
-    main.classList.toggle("night", night());
-    $("#world").style.transform = "translate(" + -p.x + "px," + -p.y + "px)";
-    $("#avatar").style.left = p.x + "px";
-    $("#avatar").style.top = p.y + "px";
-    $("#clock").textContent =
-      (night() ? "☾ " : "☀ ") +
-      hour() +
-      ":" +
-      String(p.time % 60).padStart(2, "0");
-  }
-  draw();
-  let count = 0;
-  timer = setInterval(() => {
-    if (++count % 20 === 0) {
-      p.time = (p.time + 2) % 1440;
-      save();
-      draw();
-    }
-    if (!target) return;
-    let dx = target.x - p.x,
-      dy = target.y - p.y,
-      d = Math.hypot(dx, dy);
-    if (d < 10) {
-      let key = target.key;
-      target = null;
-      save();
-      if (key) go(key);
-      return;
-    }
-    p.x += (dx / d) * 10;
-    p.y += (dy / d) * 10;
-    draw();
-  }, 33);
+  campaign.town();
 }
-let startX;
-main.onpointerdown = (e) => (startX = e.clientX);
-main.onpointerup = (e) => {
-  if (view === "town" && Math.abs(e.clientX - startX) > 80)
-    go(e.clientX < startX ? "quests" : "net");
-};
 main.onclick = (e) => {
-  let b = e.target.closest("button");
-  if (b?.dataset.go) return go(b.dataset.go);
-  if (view !== "town" || !e.target.closest("#world")) return;
-  let r = $("#world").getBoundingClientRect();
-  target = b
-    ? {
-        x: b.offsetLeft + 82,
-        y: b.offsetTop + 246,
-        key: places[b.dataset.place][1],
-      }
-    : { x: e.clientX - r.left, y: e.clientY - r.top };
+  const action = e.target.closest("[data-go]")?.dataset.go;
+  if (action) go(action);
 };
 document.onkeydown = (e) => {
-  if (view === "town") {
-    let d = {
-      ArrowLeft: [-60, 0],
-      ArrowRight: [60, 0],
-      ArrowUp: [0, -60],
-      ArrowDown: [0, 60],
-    }[e.key];
-    if (d)
-      target = {
-        x: Math.max(20, Math.min(1130, p.x + d[0])),
-        y: Math.max(60, Math.min(1080, p.y + d[1])),
-      };
-    if (e.key === "Escape") go("pause");
-  }
+  if (
+    e.key === "Escape" &&
+    view !== "town" &&
+    view !== "menu" &&
+    view !== "battle" &&
+    view !== "cinema"
+  )
+    go("town");
 };
 let catalogue = [],
   query = "",
@@ -306,7 +194,7 @@ function drawCards() {
         if (shop === "day" || shop === "night") {
           return `<button class="retail" data-go="unit${i}" style="--t:${colors[cls(i)]};--art:url('/${i}.webp')">
              <span class="hook"></span><span class="boxTop"><b>MARVEL</b> № ${i}</span>
-             <span class="toyWindow"><img loading="lazy" data-model="${i}" src="/${i}.webp"><em>${price(i)} A</em></span>
+             <span class="toyWindow"><img loading="lazy" src="/toy-${i}.webp"><em>${price(i)} A</em></span>
              <strong>${names[i]}</strong><small>${classes[cls(i)]}</small></button>`;
         }
         let status = p.units[i]
@@ -314,10 +202,9 @@ function drawCards() {
           : special.includes(i)
             ? "Турнир"
             : "№ " + i;
-        return `<button class=card data-go="unit${i}" style="--t:${colors[cls(i)]}"><img loading=lazy src="/${i}.webp">${names[i]}<small>${status}</small></button>`;
+        return `<button class=card data-go="unit${i}" style="--t:${colors[cls(i)]}"><img loading=lazy src="/toy-${i}.webp">${names[i]}<small>${status}</small></button>`;
       })
       .join("") || "<p>Фигурки не найдены</p>";
-  stockShelf();
 }
 function collection(mode) {
   shop = mode;
@@ -492,28 +379,6 @@ function spend(cost) {
   p.coins -= cost;
   return true;
 }
-let sequence;
-function cutscene(chapter, after) {
-  sequence = { chapter, after, frame: 0 };
-  frame();
-}
-function frame() {
-  const { chapter, after, frame: index } = sequence;
-  const script = chapters[chapter];
-  if (index === script.length) {
-    after();
-    return;
-  }
-  const [art, id, line] = script[index];
-  screen(
-    "cinema",
-    `<div class=sceneArt style="background-image:url('/${art}.webp')"></div>
- <div class=sceneHeading>${areas[chapter] || "Рассвет"} ${btn("Пропустить", "skip")}</div>
- <div class=dialog><strong>${names[id]}</strong><p>${line}</p>
- ${btn(index === script.length - 1 ? "Завершить" : "Далее ›", "advance", "gold")}</div>`,
-    [id],
-  );
-}
 function demo(slot) {
   const actor = p.units[selected] || fresh(selected);
   const defender = fresh(selected === 80 ? 1 : 80);
@@ -553,7 +418,9 @@ function demo(slot) {
 function go(key) {
   let n = Number(key.match(/\d+/)?.[0]),
     f = p.units[selected];
-  switch (key.replace(/\d+/g, "")) {
+  const command = key.replace(/\d+/g, "");
+  if (campaign.handle(command, n)) return;
+  switch (command) {
     case "zoom":
       $(".zoom").textContent = magnify() ? "−" : "＋";
       break;
@@ -563,31 +430,8 @@ function go(key) {
     case "returnDemo":
       inspect(selected);
       break;
-    case "advance":
-      sequence.frame++;
-      frame();
-      break;
-    case "skip":
-      sequence.after();
-      break;
-    case "story":
-      cutscene(p.stage, () => go("arena"));
-      break;
     case "menu":
       menu();
-      break;
-    case "start":
-      if (p.visited) return town();
-      p.visited = true;
-      save();
-      cutscene(0, () =>
-        page(
-          "Вторжение",
-          story[0] +
-            "<p>Касайся улицы для движения или здания для входа. Арена на севере. Проведи влево для заданий, вправо для дуэли.</p>" +
-            btn("В город", "town", "gold"),
-        ),
-      );
       break;
     case "town":
       socket?.disconnect();
@@ -616,25 +460,6 @@ function go(key) {
       save();
       town();
       break;
-    case "quests":
-      page(
-        "Задания",
-        "<h3>" +
-          (areas[p.stage] || "Земля спасена") +
-          "</h3>" +
-          story[p.stage] +
-          "<p>Турниры " +
-          p.stage +
-          "/5 • " +
-          p.round +
-          "/3</p>" +
-          btn("На арену", "arena", "gold") +
-          "<hr>Победи в трёх боях • " +
-          Math.min(3, p.wins - p.claimed) +
-          "/3<br>" +
-          btn("Забрать 500 A", "claim"),
-      );
-      break;
     case "claim":
       if (p.wins - p.claimed >= 3) {
         p.claimed += 3;
@@ -642,22 +467,6 @@ function go(key) {
         save();
         go("quests");
       } else toast("Задание ещё выполняется");
-      break;
-    case "arena":
-      page(
-        areas[p.stage] || "Чемпион",
-        story[p.stage] +
-          (p.stage < 5
-            ? "<p>" +
-              image(boss()) +
-              " Приз • " +
-              names[boss()] +
-              "</p>" +
-              btn("Бой " + (p.round + 1) + "/3", "fight", "gold")
-            : btn("Свободный бой", "train")) +
-          btn("Сюжет", "story") +
-          btn("Правила", "rules"),
-      );
       break;
     case "lab":
       page(
@@ -776,13 +585,14 @@ function go(key) {
     }
     case "catch":
       p.coins += 65;
+      if (campaign.arcadeReward()) return;
       save();
       town();
       toast("+65 A");
       break;
-    case "fight":
     case "train":
-      practice = key === "train";
+      campaign.clear();
+      practice = true;
       localBattle();
       break;
     case "move":
@@ -796,6 +606,7 @@ function go(key) {
       $("#stop").textContent = paused ? "▶" : "II";
       break;
     case "exit":
+      campaign.clear();
       socket?.disconnect();
       town();
       break;
@@ -816,34 +627,22 @@ function go(key) {
 }
 function localBattle() {
   online = false;
-  let enemy = practice
-    ? [12, 22, 3]
-    : [
-        [31, 36, 30],
-        [46, 55, 48],
-        [68, 73, 74],
-        [9, 93, 92],
-        [97, 95, 80],
-      ][p.stage];
-  let lineup = practice ? enemy : enemy.slice(0, p.round + 1);
-  teams = [
-    team(p.squad.map((id) => p.units[id])),
-    team(
-      lineup.map((id) => ({
-        ...fresh(id),
-        level: practice ? 1 : 1 + p.stage * 3 + p.round,
-      })),
-    ),
-  ];
+  const setup = campaign.match || {
+    i: 0,
+    n: 0,
+    lineup: [12, 22, 3],
+    level: 1,
+    rule: 0,
+  };
+  teams = localTeams(
+    p.squad.map((id) => p.units[id]),
+    setup,
+  );
   battle();
-  let goal = 0;
+  const decide = opponent(setup);
   timer = setInterval(() => {
     if (paused) return;
-    let ai = teams[1];
-    if (!ai.cast && ai.power >= [34, 60, 93][goal]) {
-      action(ai, goal);
-      goal = Math.floor(Math.random() * 3);
-    }
+    decide(teams);
     paint(tick(teams));
   }, 100);
 }
@@ -993,10 +792,10 @@ function paint(winner) {
     }
     const gauge = node.querySelector("progress");
     gauge.className = t.cast ? "cast" : "";
-    gauge.max = t.cast ? (t.cast.type === 1 ? 15 : 20) : 100;
+    gauge.max = t.cast ? t.cast.duration : 100;
     gauge.value = t.cast
       ? t.cast.type === 1
-        ? 15 - t.cast.left
+        ? t.cast.duration - t.cast.left
         : t.cast.left
       : t.power;
     if (!i && t.wait > 0 && !lastFront.length) {
@@ -1017,33 +816,20 @@ function finish(win) {
   clearInterval(timer);
   socket?.disconnect();
   let msg = "";
-  let chapterWon = false;
+
   if (!online) {
-    for (let id of p.squad) {
-      let f = p.units[id];
-      f.xp += win ? 80 : 30;
-      if (f.xp >= 100 && f.level < 20) {
-        f.xp -= 100;
-        f.level++;
-      }
-      if (f.level === 20) f.xp = 0;
-    }
-    msg = win ? "+80 ОП • +350 A" : "+30 ОП";
+    msg =
+      trainSquad(
+        p.squad.map((id) => p.units[id]),
+        episode(p),
+        win,
+      ) + (win ? " • +350 A" : "");
     if (win) {
       p.coins += 350;
       p.wins++;
-      if (!practice && ++p.round === 3) {
-        grant(boss());
-        chapterWon = true;
-        msg +=
-          "<h3>Получена фигурка • " +
-          names[boss()] +
-          "</h3>" +
-          story[++p.stage];
-        p.round = 0;
-      }
     }
     save();
+    if (!practice && campaign.match) return campaign.result(win, msg);
   }
   const results = () =>
     page(
@@ -1054,7 +840,6 @@ function finish(win) {
         btn("На арену", "arena", "gold") +
         "</p>",
     );
-  if (chapterWon) cutscene(p.stage, results);
-  else results();
+  results();
 }
 menu();

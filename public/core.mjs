@@ -182,7 +182,8 @@ export function action(t, k) {
   let m = skill(front(t), k);
   if (t.power >= m.cost) {
     t.power -= m.cost;
-    t.cast = { ...m, left: [1, 15, 20][m.type] };
+    const duration = [1, t.rule === 5 ? 23 : 15, 20][m.type];
+    t.cast = { ...m, duration, left: duration };
   }
 }
 export function tick(teams) {
@@ -202,7 +203,7 @@ export function tick(teams) {
       t.events.push({ kind: "toxin", label: "−" + loss });
     }
     if (!t.cast) {
-      t.power = Math.min(100, t.power + 1.65);
+      t.power = Math.min(100, t.power + (t.rule === 1 ? 2.45 : 1.65));
       continue;
     }
     let m = t.cast;
@@ -214,7 +215,7 @@ export function tick(teams) {
     t.events.push({ kind: "move", move: m, id: f.id });
     let amount = m.amount;
     if (m.effect === "heal")
-      f.hp = Math.min(stats(f.id, f.level)[0], f.hp + amount);
+      f.hp = Math.min(f.maxHp ?? stats(f.id, f.level)[0], f.hp + amount);
     else if (m.effect === "shield") f.shield = amount;
     else if (m.effect === "mirror") f.mirror = 1;
     else {
@@ -226,9 +227,10 @@ export function tick(teams) {
             : amount;
         if (cls(victim.id) === (cls(f.id) + 1) % 6 && (!m.type || !m.left))
           dmg += 3;
-        let crit = Math.random() * 100 < stats(f.id)[3];
+        let crit =
+          Math.random() * 100 < stats(f.id)[3] * (t.rule === 3 ? 2 : 1);
         if (crit) dmg = Math.round(dmg * 1.5);
-        const dodge = Math.random() * 100 < stats(victim.id)[2];
+        const dodge = t.rule !== 4 && Math.random() * 100 < stats(victim.id)[2];
         if (dodge) dmg = 0;
         const reflected = victim.mirror && dmg > 0;
         if (victim.mirror && dmg) {
@@ -241,7 +243,15 @@ export function tick(teams) {
         victim.shield -= absorbed;
         dmg -= absorbed;
         victim.hp = Math.max(0, victim.hp - dmg);
-        if (dmg && m.effect === "poison") victim.poison = 50;
+        if (dmg && (m.effect === "poison" || f.venom)) {
+          victim.poison = 50;
+          f.venom = false;
+        }
+        if (victim.repair && victim.hp > 0 && victim.hp <= victim.maxHp / 2) {
+          victim.repair = false;
+          victim.shield += 55;
+          other.events.push({ kind: "block", label: "Ремонт +55" });
+        }
         if (victim === target) {
           const hit = {
             kind: dodge
@@ -269,9 +279,22 @@ export function tick(teams) {
     }
     for (let side of teams)
       if (!front(side).hp) {
+        if (front(side).reboot) {
+          const robot = front(side);
+          robot.reboot = false;
+          robot.hp = Math.ceil(robot.maxHp / 3);
+          side.events.push({ kind: "block", label: "Перезапуск!" });
+          side.cast = null;
+          side.wait = 10;
+          continue;
+        }
         let next = side.units.findIndex((x) => x.hp);
         if (next < 0) return teams.indexOf(side) === 0 ? 1 : 0;
         side.active = next;
+        if (front(side).surge) {
+          side.power = 100;
+          front(side).surge = false;
+        }
         side.cast = null;
         side.wait = 12;
       }
