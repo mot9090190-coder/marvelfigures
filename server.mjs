@@ -1,7 +1,7 @@
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { Server } from "socket.io";
-import { team, action, tick, ids } from "./public/core.mjs";
+import { team, action, roundTick as tick, ids } from "./public/core.mjs";
 const server = http.createServer(async (req, res) => {
   let path = req.url.split("?")[0].slice(1) || "index.html";
   if (!/^[\w.-]+$/.test(path)) return res.writeHead(404).end();

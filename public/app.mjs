@@ -8,7 +8,7 @@ import {
   stats,
   team,
   action,
-  tick,
+  roundTick as tick,
   skill,
   front,
 } from "./core.mjs";
@@ -237,6 +237,29 @@ function collection(mode) {
     drawCards();
   };
   drawCards();
+  if (store) {
+    main.classList.add("store", mode);
+    const panel = $(".panel");
+    const headline = panel.querySelector("h2");
+    const controls = document.createElement("details");
+    controls.innerHTML = "<summary>Поиск и классы</summary>";
+    controls.append($("#search"), $(".filters"));
+    headline.after(controls);
+    const featured = mode === "night" ? 42 : 21;
+    const display = document.createElement("div");
+    display.className = "showcase";
+    display.innerHTML = btn(
+      '<img src="/toy-' +
+        featured +
+        '.webp"><strong>' +
+        names[featured] +
+        "</strong><em>" +
+        price(featured) +
+        " A</em>",
+      "unit" + featured,
+    );
+    $(".grid").before(display);
+  }
   main.scrollTop = listScroll;
 }
 function abilities(f, owned) {
@@ -246,6 +269,10 @@ function abilities(f, owned) {
         const m = skill(f, k),
           v = m.amount;
         const info = {
+          healTeam: "Лечит каждого союзника на " + Math.ceil(v / 2) + ".",
+          guardTeam: "Щит всей команде на " + Math.ceil(v * 0.66) + ".",
+          regen:
+            "Четыре импульса лечения всей команды по " + Math.ceil(v / 6) + ".",
           strike: "Наносит " + v + " урона активному врагу.",
           poison:
             "Наносит " +
@@ -255,18 +282,24 @@ function abilities(f, owned) {
           heal: "Восстанавливает до " + v + " здоровья.",
           mirror: "Возвращает противнику урон следующего попадания.",
           area:
-            "Четыре волны по " +
-            Math.ceil(v / 4) +
-            " урона активной цели и по " +
-            Math.ceil(v / 12) +
-            " каждому в резерве.",
+            m.type !== 2
+              ? "Урон " +
+                v +
+                " активному и " +
+                Math.ceil(v / 3) +
+                " каждому в резерве."
+              : "Четыре волны по " +
+                Math.ceil(v / 4) +
+                " урона активной цели и по " +
+                Math.ceil(v / 12) +
+                " каждому в резерве.",
         };
-        const kind = ["Мгновенно", "Блиц • 1,5 с", "Серия • 2 с"][n];
+        const kind = ["Мгновенно", "Блиц • 1,5 с", "Серия • 2 с"][m.type];
         const upgrade = f.rank[n] === 3 ? "Золото" : "Улучшить";
-        return `<article class="move ${f.rank[n] === 3 ? "max" : ""}" style="--t:${["#dbdbea", "#d499ff", "#75faff"][n]}">
+        return `<article class="move ${f.rank[n] === 3 ? "max" : ""}" style="--t:${["#dbdbea", "#d499ff", "#75faff"][m.type]}">
       <strong>${m.title}</strong><b>${m.cost} ⚡</b>
       <small>${kind} ${"★".repeat(f.rank[n])}</small>
-      <p>${info[m.effect]} ${n === 1 ? "Полученный урон прерывает заряд." : ""}</p>
+      <p>${info[m.effect]} ${m.type === 1 ? "Полученный урон прерывает заряд." : ""}</p>
       ${btn("▶ Показать", "demo" + k)}
       ${owned ? btn(upgrade, "rank" + k) + btn("В слот " + (((k + 1) % 3) + 1) + " • 100 A", "swap" + k) : ""}</article>`;
       })
@@ -282,13 +315,13 @@ function attributes(f) {
   const values = stats(f.id, f.level),
     max = stats(f.id, 20);
   return (
-    "<div class=attributes><span></span><b>Ур. " +
+    "<div class=attributes><span></span><b>Ур. 1</b><b>Ур. " +
     f.level +
     "</b><b>Ур. 20</b>" +
     ["Здоровье", "Сила атаки", "Уклонение", "Удача"]
       .map((name, i) => {
         const suffix = i > 1 ? "%" : "";
-        return `<span>${name}</span><span>${values[i]}${suffix}</span><span>${max[i]}${suffix}</span>`;
+        return `<span>${name}</span><span>${stats(f.id)[i]}${suffix}</span><span>${values[i]}${suffix}</span><span>${max[i]}${suffix}</span>`;
       })
       .join("") +
     "</div><p>Удача даёт шанс на удар с уроном ×1,5.</p><p>Преимущество +3 против класса «" +
@@ -406,7 +439,7 @@ function demo(slot) {
   timer = setInterval(() => {
     ++steps;
     if (steps === 1) action(sides[0], slot);
-    if (steps === 17 && ["mirror", "shield"].includes(m.effect)) {
+    if (steps === 28 && ["mirror", "shield"].includes(m.effect)) {
       sides[1].power = 100;
       action(sides[1], 0);
     }
@@ -449,7 +482,7 @@ function go(key) {
       page(
         "Преимущество +3",
         classes.join(" → ") +
-          " → Зверюга<p>Дождись нужной отметки. Серый приём мгновенный. Фиолетовый можно сорвать ударом. Голубой действует до конца отсчёта. Нажми портрет для смены бойца.</p>",
+          " → Зверюга<p>Дождись нужной отметки. Серый приём мгновенный. Фиолетовый можно сорвать ударом. Голубой действует до конца отсчёта. Нажми портрет в резерве для смены бойца. Энергия сохраняется, смена занимает 1,1 с. После 120 секунд активного боя все теряют 15 здоровья каждые 2 секунды.</p>",
       );
       break;
     case "hotel":
@@ -722,32 +755,56 @@ function paint(winner) {
   if (winner >= 0) {
     combatEvents(teams, pop);
     clearInterval(timer);
-    pose(1 - winner, { kind: "knockout" });
-    burst(1 - winner);
-    pop(1 - winner, "Нокаут!");
+    setTimeout(() => {
+      pose(1 - winner, { kind: "knockout" });
+      burst(1 - winner);
+      pop(1 - winner, "Нокаут!");
+    }, 620);
     main.querySelectorAll("button").forEach((b) => (b.disabled = true));
-    setTimeout(() => finish(winner === 0), 700);
+    setTimeout(() => finish(winner === 0), 1350);
     return;
   }
   let active = teams.map((t) => front(t).id);
+  if (teams[0].freeze > 3 && lastFront.length) {
+    for (const [i, id] of lastFront.entries())
+      if (teams[i].units.find((u) => u.id === id)?.hp === 0) active[i] = id;
+  }
   show("battle", active);
   combatEvents(teams, pop);
   teams.forEach((t, i) => {
     let f = front(t);
-    if (lastFront[i] && lastFront[i] !== f.id) {
+    if (lastFront[i] && lastFront[i] !== active[i]) {
       if (!t.units.find((u) => u.id === lastFront[i]).hp) burst(i);
       pop(i, "✦ " + names[f.id]);
+      document.querySelectorAll(".aura")[i]?.animate(
+        [
+          { opacity: 0, scale: 0.2 },
+          {
+            opacity: 1,
+            background:
+              "radial-gradient(ellipse,white,#61edff8a 45%,transparent 70%)",
+            scale: 1.3,
+          },
+          { opacity: 0, scale: 1.6 },
+        ],
+        560,
+      );
     }
     let node = $(i ? "#enemy" : "#own");
-    let bar = "<progress></progress>";
+    let bar =
+      '<div class="chargeRail"><progress></progress><span></span></div>';
     let html =
       "<div class=row>" +
       t.units
         .map((u, j) =>
           btn(
-            image(u.id) + " " + u.hp,
+            image(u.id) + "<b>" + (u.hp || "×") + "</b>",
             i ? "ignore" : "move" + (3 + j),
-            j === t.active ? "gold" : "",
+            j === t.active
+              ? "gold portrait"
+              : u.hp
+                ? "portrait"
+                : "portrait out",
           ),
         )
         .join("") +
@@ -775,7 +832,9 @@ function paint(winner) {
               '" data-go="move' +
               j +
               '" ' +
-              (t.wait || t.cast || t.power < m.cost ? "disabled" : "") +
+              (t.freeze || t.wait || t.cast || t.power < m.cost
+                ? "disabled"
+                : "") +
               ">" +
               m.title +
               "<br>" +
@@ -790,8 +849,22 @@ function paint(winner) {
       node.dataset.status = html;
       node.innerHTML = html;
     }
+    node.querySelectorAll(".portrait").forEach((b, j) => {
+      b.disabled = !!(
+        i ||
+        j === t.active ||
+        !t.units[j].hp ||
+        t.freeze ||
+        t.cast ||
+        t.wait
+      );
+      b.title = names[t.units[j].id];
+    });
     const gauge = node.querySelector("progress");
-    gauge.className = t.cast ? "cast" : "";
+    gauge.nextElementSibling.textContent = t.cast
+      ? t.cast.title
+      : Math.floor(t.power) + " / 100";
+    gauge.className = t.cast ? (t.cast.type === 1 ? "cast" : "stream") : "";
     gauge.max = t.cast ? t.cast.duration : 100;
     gauge.value = t.cast
       ? t.cast.type === 1

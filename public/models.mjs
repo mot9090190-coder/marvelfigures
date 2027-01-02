@@ -1,3 +1,4 @@
+import { sequence } from "./choreography.mjs";
 import {
   facePrint,
   suitPrint,
@@ -34,110 +35,8 @@ const black = 0x13152b,
   gold = 0xffb711,
   blue = 0x164fc6,
   white = 0xffffff;
-const palettes = [
-  null,
-  [0xc31b23, 0xffbf14],
-  [0x1248ad, 0xc52237],
-  [0x384268, 0xbec9d9],
-  [0x50b433, 0x66298c],
-  [0x191d2a, 0xd52232],
-  [0x43236a, 0x16132e],
-  [0xa6132d, 0x520d33],
-  [0x219860, 0xffe03f],
-  [0x393c49, 0xbdc4cd],
-  [0x93232a, 0xd8ddea],
-  [0x202230, 0x9198a7],
-  [0x161329, 0x976dce],
-  [0x14377a, 0xe21f2e],
-  [0x144b86, 0xd72833],
-  [0xb7282e, 0x444957],
-  [0x242531, 0xffc848],
-  [0x82ceff, 0xe0efff],
-  [0x47b957, 0x743aa0],
-  [0x9e1629, 0x16172e],
-  [0xf5f7fb, 0xb6becc],
-  [0xdd0a21, 0x194dcc],
-  [0x13121b, 0xe42332],
-  [0xf5f4ff, 0xdd1c69],
-  [0x153786, 0xc82236],
-  [0xcb1a28, 0xffc237],
-  [0x101220, 0xf2efff],
-  [0x12112b, 0xffffff],
-  [0xb50917, 0x140d21],
-  [0xeeeeff, 0x171528],
-  [0x48a444, 0x8827ae],
-  [0x2c7642, 0xf4a924],
-  [0x097143, 0xf5f932],
-  [0xb79054, 0x41773f],
-  [0x49923e, 0xd8d4eb],
-  [0x268155, 0x77377d],
-  [0x80858e, 0x4a5461],
-  [0x224634, 0x89a25e],
-  [0xb55516, 0xe9b252],
-  [0x161421, 0xe4e4ed],
-  [0x147139, 0x53d652],
-  [0xffbc19, 0x1b4191],
-  [0xc11528, 0x15131c],
-  [0x203bae, 0xffbd20],
-  [0x2d8e5a, 0xf7e127],
-  [0x171931, 0xf4dc88],
-  [0x3456b1, 0x15235a],
-  [0x393851, 0x2c2b3b],
-  [0xb20e2b, 0x763da7],
-  [0x286bbb, 0xf5f8f7],
-  [0x6f392a, 0xe43986],
-  [0xf4bf23, 0x2f9341],
-  [0xa0a6b3, 0xb72224],
-  [0x253279, 0xb11a2b],
-  [0x86cefa, 0xe4ffff],
-  [0xb36115, 0x532818],
-  [0x8b2815, 0x542220],
-  [0x293c71, 0x8b9abe],
-  [0x233969, 0x9a9ba3],
-  [0x643fa4, 0xf23d92],
-  [0x242230, 0xeceeee],
-  [0x932637, 0x343946],
-  [0x47a651, 0x232138],
-  [0x739779, 0xa32d21],
-  [0x895331, 0xeb721c],
-  [0x87512a, 0x61b03b],
-  [0xb77a3b, 0x8bc339],
-  [0x284737, 0xb2db68],
-  [0x4253ae, 0x841943],
-  [0x276fa6, 0x9e1b31],
-  [0xfdcc37, 0xbc212e],
-  [0xd2dbef, 0x88cbff],
-  [0x14244b, 0xfbd140],
-  [0x29473f, 0x394359],
-  [0x8356af, 0xffb51a],
-  [0x70238b, 0x283987],
-  [0x114bb7, 0x151d38],
-  [0x1954ca, 0xf2efff],
-  [0xf94b12, 0xffdf26],
-  [0xd46b24, 0x164fa8],
-  [0x00643c, 0x929da9],
-  [0x9c1424, 0x490d1e],
-  [0x181824, 0xf8f8f8],
-  [0x1e1b29, 0x7b2330],
-  [0x191926, 0xff6700],
-  [0x105639, 0xf9cc25],
-  [0xfecd28, 0x26354c],
-  [0x363140, 0x343f64],
-  [0xc9192c, 0x691427],
-  [0xf2eee3, 0x743655],
-  [0x692637, 0xecac36],
-  [0x135832, 0xe8b919],
-  [0x858b97, 0xc90b10],
-  [0x2a2b2d, 0xb51222],
-  [0x0c221f, 0x14905c],
-  [0x653087, 0xf98d1a],
-  [0x5d752f, 0x483230],
-  [0x593595, 0x259671],
-  [0xbc1923, 0xe6a744],
-  [0x69a9ea, 0xfafaff],
-  [0xbd1330, 0x21202b],
-];
-function model(id) {
+import { palettes } from "./palette.mjs";
+function model(id, battle = false) {
   const root = new T.Group(),
     body = new T.Group(),
     head = new T.Group(),
@@ -201,7 +100,8 @@ function model(id) {
     return add(p, new T.Mesh(geo, material(color)), x, y, z);
   }
   function drum(c, y, r, h) {
-    part(root, c, 0, y, 0, r, h, r, new T.CylinderGeometry(1, 1, 1, 64));
+    if (!battle)
+      part(root, c, 0, y, 0, r, h, r, new T.CylinderGeometry(1, 1, 1, 64));
   }
   drum(black, 0.09, 1.4, 0.17);
   drum(accent, 0.18, 1.36, 0.09);
@@ -384,15 +284,64 @@ function model(id) {
     : main;
   const glove = [2, 3, 8, 14, 41, 43, 50, 51, 72].includes(id) ? accent : main;
   const bare = [4, 18, 33, 34, 46, 63, 65, 66, 79, 96, 99].includes(id);
-  const width = bulky ? 1.08 : tiny ? 0.52 : 0.7;
+  const fitted = [
+    5, 7, 14, 16, 18, 39, 44, 45, 49, 51, 59, 60, 62, 67, 68, 77, 87, 88, 94,
+    100,
+  ].includes(id);
+  const width = bulky
+    ? 1.08
+    : tiny
+      ? 0.52
+      : fitted
+        ? id === 18
+          ? 0.82
+          : 0.65
+        : 0.7;
+  const pants = id === 74 ? 0x202041 : bare ? accent : main;
+  const feet = [];
+  solid(
+    body,
+    [
+      [0.92, 0.29, 0.25],
+      [1.03, 0.46, 0.35],
+      [1.19, fitted ? 0.52 : 0.47, fitted ? 0.4 : 0.36],
+      [1.32, 0.42, 0.32],
+    ],
+    pants,
+    0,
+    0,
+    -0.03,
+  ).scale.x = width / 0.7;
+  if (![65, 66, 71, 99].includes(id)) {
+    part(
+      body,
+      id === 74 ? gold : black,
+      0,
+      1.25,
+      0,
+      width * 0.74,
+      0.1,
+      bulky ? 0.55 : 0.39,
+    );
+    part(
+      body,
+      id === 74 ? gold : accent,
+      0,
+      1.25,
+      bulky ? 0.53 : 0.38,
+      0.14,
+      0.1,
+      0.045,
+    );
+  }
   const chest = solid(
     body,
     [
       [1.02, 0.23, 0.28],
       [1.14, 0.43, 0.33],
-      [1.44, 0.47, 0.36],
-      [1.78, 0.61, 0.44],
-      [2.07, 0.74, 0.49],
+      [1.44, fitted ? 0.4 : 0.47, 0.36],
+      [1.78, fitted ? 0.56 : 0.61, fitted ? 0.48 : 0.44, fitted ? 0.05 : 0],
+      [2.07, fitted ? 0.68 : 0.74, fitted ? 0.5 : 0.49],
       [2.22, 0.7, 0.42],
       [2.37, 0.31, 0.29],
       [2.4, 0.01, 0.01],
@@ -412,7 +361,7 @@ function model(id) {
         [-0.05, 0.21, 0.23],
         [0.46, 0.25, 0.24],
       ],
-      bare ? accent : main,
+      pants,
       s * width * 0.52,
       0.88,
       0,
@@ -428,12 +377,18 @@ function model(id) {
         [0.54, 0.22, 0.23],
         [0.57, 0.21, 0.21],
       ],
-      boots,
+      id === 74 ? gold : boots,
       s * (width * 0.52 + 0.13),
       0.253,
       0.04,
     );
     shoe.rotation.y = s * 0.21;
+    feet.push({ shoe, leg, s });
+    if (!bare) {
+      part(leg, id === 74 ? gold : accent, 0, -0.11, 0, 0.224, 0.047, 0.25);
+      part(leg, black, s * 0.19, 0.15, 0, 0.065, 0.22, 0.105);
+      part(leg, accent, s * 0.233, 0.15, 0.02, 0.033, 0.17, 0.06);
+    }
     if (bulky) shoe.scale.set(1.35, 1.04, 1.28);
     const arm = add(body, new T.Group(), s * width * 0.88, 2.1, 0);
     arms.push(arm);
@@ -456,6 +411,19 @@ function model(id) {
       0,
     );
     sleeve.scale.set(muscle, 1, muscle);
+    if (!bare) {
+      part(
+        arm,
+        id === 74 ? gold : accent,
+        0,
+        -0.28,
+        0,
+        0.245 * muscle,
+        0.06,
+        0.248 * muscle,
+      );
+      part(arm, black, 0, -0.39, 0.015, 0.222 * muscle, 0.027, 0.24 * muscle);
+    }
     const forearm = solid(
       arm,
       [
@@ -719,6 +687,7 @@ function model(id) {
       0.267,
       0.012,
     );
+    shield.name = "capShield";
     shield.rotation.x = 0.48;
   }
 
@@ -938,7 +907,14 @@ function model(id) {
   if ([41, 91, 94, 75, 78, 95, 84, 67, 30].includes(id))
     head.scale.setScalar(0.91);
   if (tiny) body.scale.setScalar(0.88);
-  root.userData = { head, arms, body, id, flashMaterials: [...mats.values()] };
+  root.userData = {
+    feet,
+    head,
+    arms,
+    body,
+    id,
+    flashMaterials: [...mats.values()],
+  };
   return root;
 }
 let zoom = false;
@@ -993,7 +969,7 @@ export function show(kind, ids) {
   if (!renderer) return;
   figures = ids.map((id, i) => {
     if (keep(i)) return previous[i];
-    let f = model(id);
+    let f = model(id, kind === "battle");
     if (boxed) f = wrapFigure(f, id, palettes[id][0]);
     scene.add(f);
     f.userData.kind = kind;
@@ -1003,14 +979,52 @@ export function show(kind, ids) {
 }
 export function pose(side, event) {
   const actor = figures[side];
-  if (!actor) return;
+  if (!actor) {
+    const img = document.querySelector("#fallback").children[side];
+    if (!img) return;
+    const d = side ? -1 : 1;
+    if (event.kind === "move") {
+      if (event.move.type === 2 && event.move.left !== 15) return;
+      const { melee, self } = sequence(event.id, event.move);
+      img.animate(
+        [
+          { transform: "none" },
+          { transform: "rotate(" + -d * 14 + "deg)", offset: 0.3 },
+          {
+            transform:
+              "translate(" +
+              d * (melee ? 62 : 5) +
+              "%," +
+              (self ? -18 : -6) +
+              "%) rotate(" +
+              d * 11 +
+              "deg)",
+            offset: 0.57,
+          },
+          { transform: "none" },
+        ],
+        900,
+      );
+    } else
+      img.animate(
+        [
+          { translate: "0" },
+          { translate: -d * 13 + "% -5%", filter: "brightness(2)" },
+          { translate: "0" },
+        ],
+        360,
+      );
+    return;
+  }
   const state = actor.userData;
   if (event.kind === "knockout") {
     state.ko = performance.now();
     return;
   }
   if (event.kind === "move") {
+    if (event.move.type === 2 && event.move.left !== 15) return;
     state.attack = performance.now();
+    state.script = sequence(state.id, event.move);
     state.move = event.move;
   } else {
     state.reaction = event.kind;
@@ -1029,63 +1043,98 @@ function animateFighter(actor, now, side) {
     body.rotation.z = side * fall ** 2;
     return;
   }
+  const { melee, self, kind } = actor.userData.script || {};
+  const spider = id >= 21 && id <= 26;
+  const tank = heavy.includes(id);
+  const fly = [
+    1, 8, 10, 14, 16, 37, 44, 45, 48, 70, 71, 72, 77, 78, 95,
+  ].includes(id);
+  const spell = cls(id) === 2;
   const stance = cls(id);
-  const breath = Math.sin(now * 0.0035 + id);
-  const phase = T.MathUtils.clamp((now - (attack ?? -1000)) / 440, 0, 1);
-  const recoil = Math.sin(
-    Math.PI * T.MathUtils.clamp((now - (impact ?? -1000)) / 370, 0, 1),
+  const breath = Math.sin(
+    now * (tank ? 0.003 : 0.004 + (id % 5) * 0.00029) + id,
   );
-  const strike = Math.sin(Math.PI * phase);
-  for (const material of actor.userData.flashMaterials) {
-    material.emissive.setHex(reaction === "toxin" ? 0x64ff12 : 0xff410c);
-    material.emissiveIntensity = ["toxin", "damage"].includes(reaction)
-      ? recoil ** 3 * 0.86
-      : 0;
-  }
-  const guard = charging || ["mirror", "shield", "heal"].includes(move?.effect);
-  const rush = move?.type !== 2 && [0, 1, 3, 5].includes(stance) && !guard;
-  const jump = rush && (stance === 1 || stance === 3);
-  const evade = reaction === "dodge" ? recoil : 0;
+  const phase = T.MathUtils.clamp(
+    (now - (attack ?? -4000)) / (move?.type === 2 ? 2460 : 1050),
+    0,
+    1,
+  );
+  const hit = move?.type === 2 ? 0.24 : 0.57;
+  const prep = Math.sin(Math.PI * Math.min(1, phase / (hit * 0.78)));
+  const strike =
+    phase < hit
+      ? Math.pow(phase / hit, 3)
+      : Math.pow((1 - phase) / (1 - hit), move?.type === 2 ? 0.26 : 1.7);
+  const recoil = Math.sin(
+    Math.PI * T.MathUtils.clamp((now - (impact ?? -1000)) / 390, 0, 1),
+  );
+  const dodge = reaction === "dodge" ? recoil : 0;
   const hurt = ["damage", "toxin"].includes(reaction) ? recoil : 0;
-  const brace = reaction === "block" || reaction === "reflect" ? recoil : 0;
-  const windup = charging ? 0.91 + breath * 0.09 : 0;
-  const extension = guard
-    ? strike * 0.5
-    : rush
-      ? strike
-      : Math.min(1, strike * 2);
+  const block = ["block", "reflect"].includes(reaction) ? recoil : 0;
+  const wind = charging ? 0.85 : prep;
+  const aerial = ["flip", "dive", "upper", "slam", "glide"].includes(kind);
+  const turn = kind === "kick" || kind === "sweep" || kind === "slash";
+  const hop = phase < 0.68 ? Math.sin((phase / 0.68) * Math.PI) : 0;
+  for (const mat of actor.userData.flashMaterials) {
+    mat.emissive.setHex(reaction === "toxin" ? 0x76ee04 : 0xff3908);
+    mat.emissiveIntensity = hurt ** 3 * 0.78;
+  }
   actor.position.x +=
-    side * (evade * 0.49 + hurt * 0.28 - (rush ? 1.32 : 0.22) * strike);
-  actor.position.y += jump ? 0.62 * strike : 0;
-  body.position.y =
-    (stance === 2 ? 0.15 : 0.035) * (1 + breath) + evade * 0.27 - 0.11 * windup;
+    side *
+    (dodge * 0.62 + hurt * 0.32 + 0.16 * wind - (melee ? 2.46 : 0.13) * strike);
+  actor.position.y +=
+    (aerial ? hop * 1.08 : 0) + (fly ? 0.33 + breath * 0.15 : 0);
+  if (kind === "warp") actor.scale.multiplyScalar(1 - prep * 0.85);
+  body.position.y = (spider ? -0.14 : 0) + 0.045 * breath - 0.14 * wind;
+  body.rotation.z =
+    side *
+    (dodge * 0.38 +
+      hurt * 0.29 +
+      breath * 0.055 -
+      wind * 0.12 +
+      strike * 0.13 +
+      (kind === "flip" ? Math.min(phase / 0.65, 1) * Math.PI * 2 : 0));
   body.rotation.x =
-    [0.18, 0.04, -0.05, 0.08, 0, 0.13][stance] +
-    extension * 0.19 -
-    hurt * 0.35 -
-    windup * 0.12;
-  body.rotation.z = side * (evade * 0.43 + hurt * 0.19 + breath * 0.028);
-  body.rotation.y = side * (strike * (rush ? 0.65 : 0.26) - windup * 0.21);
-  head.rotation.x = 0.06 * breath - hurt * 0.48 + windup * 0.24;
-  head.rotation.y = -body.rotation.y * 0.65 + 0.07 * breath;
+    (spider ? 0.36 : tank ? 0.19 : 0.05) + strike * 0.13 - hurt * 0.28;
+  body.rotation.y =
+    side *
+    (strike * (melee ? 0.7 : 0.26) -
+      wind * 0.32 +
+      breath * 0.08 +
+      (turn ? Math.min(phase / 0.65, 1) * Math.PI * 2 : 0));
+  head.rotation.y = -0.3 * side * strike + 0.1 * breath;
+  head.rotation.x = 0.045 * breath - hurt * 0.4 + wind * 0.16;
+  const shield = actor.getObjectByName("capShield");
+  if (shield)
+    shield.visible = !(
+      ["shield", "bounce"].includes(kind) &&
+      phase > 0.28 &&
+      phase < 0.95
+    );
+  actor.userData.feet.forEach(({ shoe, leg, s }) => {
+    const kick = turn && s === side ? strike : 0;
+    leg.rotation.x = s * (spider ? 0.56 : tank ? 0.28 : 0.18) - kick * 1.3;
+    shoe.position.z = 0.04 - s * (spider ? 0.52 : 0.26) + kick;
+    shoe.position.y = 0.253 + kick * 0.83;
+  });
   arms.forEach((arm, i) => {
-    const s = i === 0 ? -1 : 1;
-    const lead = side === s;
-    const reach =
-      lead || move?.type === 2 || guard ? extension : -extension * 0.35;
+    const s = i ? 1 : -1,
+      lead = s === side;
+    const reach = (lead || self || move?.type === 2 ? 1 : -0.4) * strike;
     arm.rotation.x =
-      -[0.83, 0.49, 0.94, 1.04, 0.52, 0.82][stance] +
-      s * 0.12 * breath -
+      -(spider ? 0.53 : tank ? 0.78 : spell ? 1.13 : 0.58 + (id % 5) * 0.09) +
+      (lead ? -0.18 : 0.15) +
+      s * 0.16 * breath -
       reach * 0.99 -
-      0.73 * (windup + brace) +
-      hurt * 0.8;
+      (wind + block) * 0.94 +
+      hurt * 0.71;
     arm.rotation.z =
       s *
-      ([0.52, 0.29, 0.96, 0.42, 0.3, 0.63][stance] +
-        windup * 0.47 +
-        hurt * 0.35 -
-        reach * 0.29);
-    arm.rotation.y = -s * (brace * 0.95 + reach * 0.28);
+      ((spider ? 0.94 : tank ? 0.63 : spell ? 0.82 : 0.32) +
+        wind * 0.53 +
+        hurt * 0.3 +
+        reach * (self ? 0.72 : -0.24));
+    arm.rotation.y = -s * (block * 0.94 + reach * 0.36);
   });
 }
 

@@ -56,9 +56,16 @@ export function opponent(match) {
   let goal = match.i > 0 ? style : 0,
     changes = 0;
   return ([human, ai]) => {
-    if (ai.cast || ai.wait) return;
+    if (ai.freeze || ai.cast || ai.wait) return;
     const target = front(human),
       fighter = front(ai);
+    if (fighter.id === 67 && ai.power < 10) {
+      const next = ai.units.findIndex((u) => u.hp && u.id !== 67);
+      if (next >= 0) {
+        action(ai, next + 3);
+        return;
+      }
+    }
     if (
       match.i > 2 &&
       changes < 2 &&
@@ -66,7 +73,7 @@ export function opponent(match) {
       (cls(target.id) + 1) % 6 === cls(fighter.id)
     ) {
       const counter = ai.units.findIndex(
-        (f) => f.hp && (cls(f.id) + 1) % 6 === cls(target.id),
+        (f) => f.hp && f.id !== 67 && (cls(f.id) + 1) % 6 === cls(target.id),
       );
       if (counter >= 0) {
         changes++;

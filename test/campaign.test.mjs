@@ -133,3 +133,65 @@ test("Doom only reboots once and the perk stays local", () => {
     if (j === 0) assert.equal(b.units[0].hp, Math.ceil(b.units[0].maxHp / 3));
   }
 });
+
+import { stats, roundTick } from "../public/core.mjs";
+import { sequence } from "../public/choreography.mjs";
+
+test("all 100 figures have capped growth and 300 scripted skills stay attached when reordered", () => {
+  assert.equal(ids.length, 100);
+  for (const id of ids) {
+    const max = stats(id, 20);
+    assert.deepEqual(stats(id, 21), max);
+    assert.ok(stats(id).every((v, j) => v < max[j]));
+    const f = fresh(id);
+    for (let k = 0; k < 3; k++) {
+      const shot = sequence(id, skill(f, k));
+      assert.ok(shot.kind);
+      if (["shield", "bounce"].includes(shot.kind)) assert.equal(id, 2);
+      const swapped = { ...f, order: [2, 1, 0] };
+      assert.deepEqual(sequence(id, skill(swapped, 2 - k)), shot);
+    }
+  }
+});
+test("Mantis protects living allies without attacking or reviving defeated figures", () => {
+  for (let k = 0; k < 3; k++) {
+    const t = team([fresh(67), fresh(4), fresh(7)]),
+      enemy = team([fresh(1)]);
+    t.wait = 0;
+    t.power = 100;
+    t.units[1].hp = 22;
+    t.units[2].hp = 0;
+    action(t, k);
+    for (let i = 0; i < 20; i++) tick([t, enemy]);
+    assert.equal(enemy.units[0].hp, stats(1)[0]);
+    assert.equal(t.units[2].hp, 0);
+    assert.ok(k === 1 ? t.units[1].shield > 0 : t.units[1].hp > 22);
+  }
+});
+test("energy, cinematic freeze and reserve cooldown use server ticks", () => {
+  const t = team([fresh(1), fresh(3)]),
+    enemy = team([fresh(4)]);
+  const step = () => roundTick([t, enemy]);
+  t.wait = 0;
+  for (let i = 0; i < 32; i++) step();
+  action(t, 0);
+  assert.ok(!t.cast);
+  step();
+  action(t, 0);
+  step();
+  assert.equal(t.freeze, 10);
+  const power = enemy.power;
+  for (let i = 0; i < 10; i++) {
+    action(t, 4);
+    step();
+  }
+  assert.equal(enemy.power, power);
+  assert.equal(t.active, 0);
+  while (t.wait) step();
+  const saved = t.power;
+  action(t, 4);
+  action(t, 3);
+  assert.equal(t.active, 1);
+  assert.equal(t.power, saved);
+  assert.equal(t.wait, 11);
+});

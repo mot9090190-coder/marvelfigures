@@ -1,5 +1,6 @@
 import {
   cases,
+  visitor,
   people,
   cups,
   guests,
@@ -225,7 +226,9 @@ export function adventure({
     speak();
   }
   function speak() {
-    const [speaker, line] = scene.lines[scene.page];
+    let [speaker, line] = scene.lines[scene.page];
+    if (typeof speaker === "string" && visitor(Number(speaker) - 1))
+      speaker = visitor(Number(speaker) - 1);
     const resident = typeof speaker === "string";
     const human = resident ? Number(speaker) : 0;
     const name = resident
@@ -409,7 +412,7 @@ export function adventure({
         "Связной",
       ][n % 5];
       options =
-        `<img class=resident src="${portrait(n + 1).toDataURL()}"><p>${n % 5 === 0 ? cases[point.index].job : title} · ${point.district}</p>` +
+        `<img class=resident src="${visitor(n) ? "/" + visitor(n) + ".webp" : portrait(n + 1).toDataURL()}"><p>${n % 5 === 0 ? cases[point.index].job : title} · ${point.district}</p>` +
         options +
         btn("Сыграть партию", "friendly") +
         (p.errands[n] === "done"

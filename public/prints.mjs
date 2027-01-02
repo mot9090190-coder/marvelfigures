@@ -22,7 +22,7 @@ const hairless = [
 ];
 export function hairColor(id) {
   if (hairless.includes(id)) return null;
-  if ([3, 6, 14, 38, 55, 77, 100].includes(id)) return 0xffb32e;
+  if ([3, 6, 14, 38, 55, 77, 85, 100].includes(id)) return 0xffb32e;
   if ([5, 7, 44, 49, 88].includes(id)) return 0xa5261b;
   if ([17, 39, 45, 58].includes(id)) return 0xeceafa;
   if (id === 59) return 0x452065;
@@ -477,7 +477,58 @@ export function suitPrint(id, primary, secondary) {
   const main = hex(primary),
     accent = hex(secondary);
   const g = sheet(main);
-  const { rect, path, oval, pair, star, text, done } = g;
+  const { rect, path, oval, pair, star, text } = g;
+  function done() {
+    // Fold the pattern over the UV seam so the back badge is centred.
+    const organic = [4, 34, 46, 63, 65, 66, 71, 79, 96, 99].includes(id);
+    const spider = id >= 21 && id <= 29;
+    const metal = [
+      1, 9, 15, 16, 25, 52, 57, 58, 68, 72, 74, 75, 80, 92, 97, 98,
+    ].includes(id);
+    pair(() => {
+      if (organic) {
+        path(
+          "M82 -57Q122 -29 161 -50L189 -25M108 18Q154 15 189 54M192 -77V42",
+          null,
+          "#24133455",
+          4,
+        );
+        if (id === 65 || id === 66 || id === 79)
+          for (let x = 80; x < 200; x += 19)
+            path("M" + x + " -92l-6 40 12 28 -9 63", null, "#391b1766", 3);
+        return;
+      }
+      path("M76 -90L119 -56L125 27L95 76L76 63L97 15L93 -38Z", accent, ink, 2);
+      path(
+        "M111 -90L180 -50L201 -66V-92Z",
+        metal ? accent : "#ffffff35",
+        ink,
+        3,
+      );
+      path("M131 -36L160 -13L171 26L199 56M129 10L164 50L179 68", null, ink, 3);
+      for (let j = 0; j < 3; j++)
+        path("M95 " + (-20 + j * 16) + "l21 7", null, "#fff9", 3);
+      if (spider) {
+        oval(200, -7, 12, 26, id === 26 || id === 27 ? white : red);
+        for (let i = 0; i < 4; i++)
+          path(
+            "M200 -8L168 " + (i * 13 - 30) + "L145 " + (i * 44 - 79),
+            null,
+            id === 26 || id === 27 ? white : red,
+            5,
+          );
+      } else if (metal) {
+        path("M201 -38H176L161 -11L187 34H201", ink);
+        for (let j = 0; j < 4; j++)
+          rect(180, -25 + j * 12, 21, 5, j === 0 ? cyan : accent);
+      } else if (id === 2) star(200, -17, 34, white);
+      else if (id >= 41 && id <= 60) {
+        oval(200, -10, 25, 30, ink, gold, 3);
+        path("M183 -30L217 10", null, red, 6);
+      } else path("M201 -38L178 -14L201 16Z", accent, ink, 3);
+    });
+    return g.done();
+  }
   if ([4, 33, 34, 46, 63, 71, 79, 96, 99].includes(id)) {
     if (id === 33) {
       for (let y = -96; y < 78; y += 32) rect(-201, y, 402, 17, accent);

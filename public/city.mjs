@@ -231,13 +231,31 @@ function street(c, p) {
     }
   }
   if (p.person >= 0 || p.slot === 8)
-    diamond(c, 102, 56, -5, p.index === 7 ? "#70c6cc" : "#7ac986", "#4d986d");
+    diamond(c, 102, 56, -5, p.index === 7 ? "#ffcc79" : "#76c978", "#4d986d");
 }
 function architecture(c, p, night) {
   const colors = palette[p.index];
   const [base, trim, lit] = colors;
   let seed = p.id * 37;
   if (p.person >= 0 || p.slot === 8) {
+    if (p.index === 7) {
+      line(c, [-9, 6], [-4, -43], ink, 3);
+      for (let j = 0; j < 8; j++) {
+        const point = (a) => [-4 + Math.cos(a) * 36, -43 + Math.sin(a) * 15];
+        poly(c, ["#ff5560", "#fff6b3", "#35cadb", "#bf6ff4"][j % 4], [
+          [-4, -60],
+          point((j * Math.PI) / 4),
+          point(((j + 1) * Math.PI) / 4),
+        ]);
+      }
+      poly(c, "#f46a85", [
+        [12, 6],
+        [39, -8],
+        [69, 7],
+        [43, 23],
+      ]);
+      return;
+    }
     const leaves = ["#269570", "#227c74", "#d98158", "#2b9671"][p.index % 4];
     tree(c, -57, -3, leaves);
     tree(c, 41, -16, leaves);
@@ -255,7 +273,9 @@ function architecture(c, p, night) {
     }
     return;
   }
-  const floors = p.slot === 1 || p.slot === 10 ? 1 : 2 + (seed % 3);
+  const tower = [2, 5, 8, 11, 12, 14].includes(p.index);
+  const floors =
+    p.slot === 1 || p.slot === 10 ? 1 : 2 + (seed % 3) + (tower ? 3 : 0);
   const height = 28 + floors * 21;
   const roof =
     p.slot === 9
@@ -313,6 +333,32 @@ function architecture(c, p, night) {
     c.fillStyle = "#9ce5f6";
     c.fillRect(50, -23, 22, 23);
     line(c, [61, -23], [61, 0], ink, 2);
+    if (tower && floors > 3) {
+      for (let i = 0; i < 4; i++) {
+        c.fillStyle = "#1a2449";
+        c.fillRect(4 + i * 18, 6 - height, 14, height - 38);
+        c.fillStyle = night ? lit : "#44d5dc";
+        c.fillRect(6 + i * 18, 8 - height, 9, height - 42);
+      }
+    }
+    if ([9, 10].includes(p.index) && p.slot !== 9) {
+      for (let j = 0; j < 2; j++) {
+        line(
+          c,
+          [8, -height + 12 + j * 17],
+          [37, -height + 22 - j * 13],
+          ink,
+          7,
+        );
+        line(
+          c,
+          [8, -height + 12 + j * 17],
+          [37, -height + 22 - j * 13],
+          "#bc7544",
+          5,
+        );
+      }
+    }
     if ([1, 10, 11, 13].includes(p.slot)) {
       for (let i = 0; i < 8; i++) {
         c.fillStyle = i % 2 ? "#fff2d9" : roof;
@@ -325,7 +371,29 @@ function architecture(c, p, night) {
   }
   diamond(c, 83, 47, -height - 3, roof, ink);
   diamond(c, 70, 39, -height - 4, "#342f5c55", "#fff6");
-  if (p.slot === 0 || p.slot === 7 || p.slot === 14 || p.slot === 12) {
+  if (p.slot === 1 || p.slot === 10) {
+    const open = (p.slot === 10) === night;
+    c.fillStyle = open ? "#04766c" : "#ba1d42";
+    c.fillRect(-51, -height - 38, 102, 34);
+    c.lineWidth = 3;
+    c.strokeStyle = "white";
+    c.strokeRect(-51, -height - 38, 102, 34);
+    c.fillStyle = "#fff";
+    c.font = "12px hero";
+    c.textAlign = "center";
+    c.fillText(
+      open ? (night ? "ЛУННАЯ" : "ФИГУРКИ") : "ЗАКРЫТО",
+      0,
+      -height - 22,
+    );
+    c.font = "10px hero";
+    c.fillText(
+      open ? "ОТКРЫТО" : night ? "ДО 06:00" : "ДО 18:00",
+      0,
+      -height - 10,
+    );
+    ellipse(c, -54, 39, 16, 8, open ? "#71ff84" : "#fd4156");
+  } else if (p.slot === 0 || p.slot === 7 || p.slot === 14 || p.slot === 12) {
     c.save();
     c.translate(0, -height - 7);
     const style =
@@ -506,7 +574,7 @@ export function explore({ p, goal, visit, save, initial, go }) {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     const dpr = Math.min(1.65, devicePixelRatio);
-    scale = Math.max(0.86, Math.min(1.38, width / 424));
+    scale = Math.max(1.04, Math.min(1.78, width / 323));
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     c.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
@@ -606,6 +674,31 @@ export function explore({ p, goal, visit, save, initial, go }) {
       "#484b68",
       53,
     );
+    for (let i = 0; i < cases.length; i++) {
+      const u = (i % 5) * 4,
+        v = Math.floor(i / 5) * 4;
+      const land =
+        i === 7
+          ? "#ffd68a"
+          : i === 3 || i === 6
+            ? "#79ce71"
+            : i === 9
+              ? "#575366"
+              : i === 14
+                ? "#2d3149"
+                : "#494e68";
+      poly(
+        c,
+        land,
+        [
+          screen(u, v),
+          screen(u + 4, v),
+          screen(u + 4, v + 4),
+          screen(u, v + 4),
+        ],
+        null,
+      );
+    }
     const visible = [];
     buttons = [];
     for (const pt of points) {
@@ -613,7 +706,11 @@ export function explore({ p, goal, visit, save, initial, go }) {
       if (x < -205 || y < -146 || x > width + 205 || y > height + 233) continue;
       c.save();
       c.translate(x, y);
-      street(c, pt);
+      if (pt.index !== 7 || pt.person < 0) street(c, pt);
+      if (pt.index === 7 && pt.person >= 0) {
+        for (let j = 0; j < 9; j++)
+          ellipse(c, -77 + j * 17, Math.sin(j * 8) * 27, 3, 1, "#d5a567", null);
+      }
       c.restore();
       visible.push({ pt, x, y });
     }
@@ -643,7 +740,7 @@ export function explore({ p, goal, visit, save, initial, go }) {
         c,
         x,
         y,
-        1 + ((pt.id * 13) % 75),
+        1 + 5 * ((pt.id * 13) % 15),
         Math.sin(now * 0.009),
         Math.cos(phase) < 0 ? 1 : -1,
         0.76,
@@ -701,17 +798,34 @@ export function explore({ p, goal, visit, save, initial, go }) {
         py < height * 0.52 + 12
       )
         py = height * 0.52 + (hatch || !isNpc ? 24 : -109);
-      const label = target ? "! " + pt.label : pt.label;
+      const near = Math.hypot(p.u - pt.x, p.v - pt.y) < 0.82;
+
+      const label = target
+        ? "★ " + pt.label
+        : isNpc && !near
+          ? p.errands[pt.person] === "done"
+            ? "VS"
+            : "!"
+          : pt.label;
+      if (
+        !target &&
+        !isNpc &&
+        !hatch &&
+        (!near || pt.slot === 1 || pt.slot === 10)
+      ) {
+        buttons.push({ pt, x: x - 69, y: y - 92, w: 138, h: 130 });
+        continue;
+      }
       const area = badge(
         c,
         px,
         py,
         label,
-        target ? "#ffdf46" : hatch ? "#73f7ef" : isNpc ? "#fff8da" : ink,
+        target ? "#ffdf46" : hatch ? "#73f7ef" : isNpc ? "#ffd9ff" : ink,
         target,
       );
       buttons.push(
-        { pt, ...area },
+        { pt, ...area, priority: true },
         {
           pt,
           x: px - (isNpc || hatch ? 24 : 67),
@@ -721,7 +835,11 @@ export function explore({ p, goal, visit, save, initial, go }) {
         },
       );
     }
+    buttons.sort((a, b) => Number(!!b.priority) - Number(!!a.priority));
     const here = cases[districtAt(p)].district;
+    document
+      .querySelector("#clock")
+      .style.setProperty("--angle", p.time / 4 + "deg");
     document.querySelector("#clock").textContent =
       (night ? "☾ " : "☀ ") +
       Math.floor(p.time / 60) +

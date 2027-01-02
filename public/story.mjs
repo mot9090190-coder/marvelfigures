@@ -350,7 +350,19 @@ export const endings = [
   "Внешнее управление остановлено. Внимание. Виктор фон Дум переключил флот на ручное управление.",
   "Я дал тебе честный матч, Хантер. Но даже чемпион не повернёт вспять ход времени.",
 ];
-export const people = cases.flatMap((c) => c.people.split("|"));
+import { names } from "./core.mjs";
+const visitors = [
+  21, 22, 23, 25, 5, 6, 11, 10, 1, 2, 3, 4, 18, 15, 16, 19, 41, 43, 44, 45, 46,
+  47, 51, 53, 14, 70, 71, 72, 61, 62, 64, 65, 63, 66, 67, 68, 9, 12, 17, 8, 81,
+  82, 83, 85, 76, 77, 78, 79, 13, 20, 90, 7, 86, 87, 88, 39, 26, 24, 54, 60,
+];
+export const visitor = (n) =>
+  n >= 0 && n % 5 ? visitors[n - 1 - Math.floor(n / 5)] : 0;
+export const people = cases
+  .flatMap((c) => c.people.split("|"))
+  .map((name, n) =>
+    names[visitor(n)] && visitor(n) ? names[visitor(n)] : name,
+  );
 export const episode = (p) => p.stage * 3 + p.round;
 export const rounds = (i) => [5, 6, 7][i % 3];
 export const intro = [

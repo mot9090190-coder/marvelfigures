@@ -1,3 +1,121 @@
+import { visitor } from "./story.mjs";
+import { palettes } from "./palette.mjs";
+let ink;
+if (typeof document !== "undefined")
+  import("./prints.mjs").then((module) => (ink = module));
+const sprites = new Map();
+function character(c, id, stride) {
+  const [base, accent] = palettes[id],
+    color = (n) => "#" + n.toString(16).padStart(6, "0");
+  const body = color(base),
+    trim = color(accent),
+    hair = ink.hairColor(id);
+  const bulk = ink.heavy.includes(id),
+    cape = [3, 7, 8, 13, 20, 45].includes(id);
+  if (!sprites.has(id)) {
+    const head = ink.facePrint(id, base, accent),
+      shirt = ink.suitPrint(id, base, accent);
+    const sprite = document.createElement("canvas");
+    sprite.width = 240;
+    sprite.height = 340;
+    const g = sprite.getContext("2d");
+    g.scale(4, 4);
+    g.translate(30, 80);
+    function shape(d, fill, texture) {
+      const path = new Path2D(d);
+      g.fillStyle = fill;
+      g.fill(path);
+      if (texture) {
+        g.save();
+        g.clip();
+        if (texture === head)
+          g.drawImage(head.image, 304, 16, 416, 480, -18, -79, 36, 38);
+        else g.drawImage(shirt.image, 317, 0, 390, 512, -13, -46, 26, 29);
+        g.restore();
+      }
+      g.lineWidth = 1.6;
+      g.strokeStyle = dark;
+      g.stroke(path);
+    }
+    if (hair !== null && ink.longHair.includes(id))
+      shape(
+        "M-16 -58Q-21 -74 1 -77Q22 -76 19 -53L24 -26L-20 -30Z",
+        color(hair),
+      );
+    shape("M-13 -43L-6 -47H6L13 -42L8 -20L-9 -20Z", body, shirt);
+    shape(
+      "M-17 -62Q-18 -79 0 -78Q19 -79 17 -58L15 -50L5 -43L-6 -43L-16 -50Z",
+      body,
+      head,
+    );
+    if (hair !== null)
+      shape(
+        "M-17 -56L-21 -75L-13 -73L-14 -79L-5 -77L11 -80L8 -76L20 -73L16 -57L11 -68L4 -64L2 -69L-9 -65L-8 -69L-14 -66Z",
+        color(hair),
+      );
+    if ([12, 41].includes(id))
+      shape(
+        "M-17 -63L-22 -80L-10 -70L0 -64L10 -70L22 -80L17 -63L8 -66L0 -62L-8 -66Z",
+        dark,
+      );
+    if (id === 3)
+      shape("M-16 -60L-25 -75L-14 -68M16 -60L25 -75L14 -68", "#cbe3fc");
+    sprites.set(id, sprite);
+    head.dispose();
+    shirt.dispose();
+  }
+  if (bulk) c.scale(1.23, 1.08);
+  if (ink.small.includes(id)) c.scale(0.84, 0.84);
+  const stroke = (pts, w, col) => {
+    c.beginPath();
+    for (const [x, y] of pts) c.lineTo(x, y);
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.stroke();
+  };
+  if (cape)
+    stroke(
+      [
+        [-6, -39],
+        [-15, -12],
+      ],
+      19,
+      id === 3 || id === 13 ? "#d8203c" : body,
+    );
+  for (const s of [-1, 1]) {
+    const foot = s * (7 + stride * 8);
+    const pts = [
+      [s * 5, -23],
+      [s * 7 + 2, -14],
+      [foot, -4],
+      [foot + 3, -4],
+    ];
+    stroke(pts, 9, dark);
+    stroke(pts, 6, body);
+    stroke(pts.slice(-2), 6, trim);
+    const arm = [
+      [s * 10, -40],
+      [s * 16 - stride * 4, -33],
+      [s * 14 - stride * 7, -24],
+    ];
+    stroke(arm, bulk ? 14 : 9, dark);
+    stroke(arm, bulk ? 11 : 6, body);
+    stroke(arm.slice(-2), 6, trim);
+  }
+  c.drawImage(sprites.get(id), -30, -80, 60, 85);
+  if (id === 2)
+    for (const [i, fill] of [
+      "#db1d32",
+      "white",
+      "#cc1023",
+      "#225288",
+    ].entries()) {
+      c.fillStyle = fill;
+      c.beginPath();
+      c.arc(-12, -27, 12 - 2 * i, 0, Math.PI * 2);
+      c.fill();
+    }
+}
 const dark = "#10142b";
 const portraits = new Map();
 export function portrait(person) {
@@ -178,6 +296,14 @@ export function walker(c, x, y, person, stride, facing, size = 1) {
   c.beginPath();
   c.ellipse(0, 0, 19, 7, 0, 0, Math.PI * 2);
   c.fill();
+  if (visitor(person - 1) && ink) {
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.translate(0, -Math.sin(performance.now() / 350 + person) * 1.3);
+    character(c, visitor(person - 1), stride);
+    c.restore();
+    return;
+  }
   const portraitArt = portrait(person);
   const strideHeight = Math.abs(stride) * 3;
   c.translate(0, -strideHeight);
