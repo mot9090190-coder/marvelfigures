@@ -508,6 +508,25 @@ export function suitPrint(id, primary, secondary) {
       path("M131 -36L160 -13L171 26L199 56M129 10L164 50L179 68", null, ink, 3);
       for (let j = 0; j < 3; j++)
         path("M95 " + (-20 + j * 16) + "l21 7", null, "#fff9", 3);
+      // Continue the piping around each side without crossing the front insignia.
+      path("M62 -76L78 -41L81 15L59 55L47 46L66 8L65 -32Z", "#090a2944");
+      path(
+        "M64 -74L81 -41L84 16L62 53M133 -33L158 -11L168 26",
+        null,
+        "#fff6",
+        2,
+      );
+      path("M118 -39L122 18L112 37L132 24L137 -20Z", "#08052277", ink, 2);
+      if (metal) {
+        path("M134 -43L168 -26L175 -40L149 -60Z", ink);
+        for (let i = 0; i < 3; i++)
+          path(
+            "M" + (146 + i * 8) + " " + (-51 + i * 4) + "l-4 8",
+            null,
+            cyan,
+            3,
+          );
+      }
       if (spider) {
         oval(200, -7, 12, 26, id === 26 || id === 27 ? white : red);
         for (let i = 0; i < 4; i++)
@@ -517,6 +536,35 @@ export function suitPrint(id, primary, secondary) {
             id === 26 || id === 27 ? white : red,
             5,
           );
+      } else if (id === 5) {
+        path("M201 -51H169L162 -37V23L201 49", ink, "#6b7693", 3);
+        path("M201 -33H176L200 -3L176 26H201", red);
+      } else if ([14, 70, 72].includes(id)) {
+        path("M132 -52L201 -16L201 6L133 -27Z", red, gold, 4);
+        star(200, -9, 37, gold, 8);
+      } else if ([7, 94, 91].includes(id)) {
+        const trim = id === 7 ? "#ff8595" : id === 94 ? "#69fcd4" : gold;
+        path(
+          "M201 52L178 9L155 -15L181 -10L162 -59L191 -24L201 -46",
+          ink,
+          trim,
+          3,
+        );
+        path("M201 23L188 -6L201 -27", trim);
+      } else if (id === 16) {
+        path(
+          "M201 16Q137 -14 146 -48Q169 -55 201 -9M201 20Q150 8 154 31Q173 48 201 25",
+          gold,
+          ink,
+          4,
+        );
+      } else if ([42, 100].includes(id)) {
+        path("M133 -70L201 36M201 36L218 55", null, ink, 17);
+        oval(200, -5, 29, 35, ink, red, 5);
+        rect(197, -38, 4, 66, red);
+        path("M177 -13L191 -6L189 0Q179 4 177 -13", white);
+      } else if (id >= 76 && id <= 78) {
+        oval(200, -10, 32, 38, white, ink, 5);
       } else if (metal) {
         path("M201 -38H176L161 -11L187 34H201", ink);
         for (let j = 0; j < 4; j++)
@@ -527,6 +575,21 @@ export function suitPrint(id, primary, secondary) {
         path("M183 -30L217 10", null, red, 6);
       } else path("M201 -38L178 -14L201 16Z", accent, ink, 3);
     });
+    if (id >= 76 && id <= 78)
+      for (const x of [-200, 200]) text("4", x, -8, 60, ink);
+    if (!organic) {
+      // Edge highlights and recessed seams below the front badge.
+      pair(() => {
+        path("M39 19L54 30L38 60L15 52", null, "#09072088", 4);
+        path("M39 22L50 31L38 54L19 49", null, "#ffffff65", 2);
+      });
+      const sheen = g.c.createLinearGradient(0, -82, 0, 64);
+      sheen.addColorStop(0, "#00052444");
+      sheen.addColorStop(0.39, "#ffffff18");
+      sheen.addColorStop(0.7, "#ffffff00");
+      sheen.addColorStop(1, "#0d05293d");
+      rect(-201, -100, 402, 200, sheen);
+    }
     return g.done();
   }
   if ([4, 33, 34, 46, 63, 71, 79, 96, 99].includes(id)) {
@@ -683,9 +746,34 @@ export function suitPrint(id, primary, secondary) {
   } else if ([14, 70, 72].includes(id)) {
     rect(-200, -80, 400, 67, id === 14 ? red : accent);
     star(0, -10, 45, gold, 8);
-  } else if ([5, 15, 16, 81].includes(id)) {
+  } else if (id === 16) {
+    pair(() => {
+      path("M0 -22L53 -82L72 -61L31 -6L8 32L0 16Z", gold, ink, 4);
+      path("M10 -4L57 -63L38 -28Z", white);
+      path("M0 44L33 9L52 7L0 69Z", gold, ink, 3);
+    });
+  } else if (id === 5) {
+    pair(() => {
+      path("M14 -64L52 -83L67 -56L34 -27L30 30L7 58", null, "#74869a", 4);
+      path("M13 -62L49 -79L28 -42Z", "#39405a");
+    });
+    oval(0, -11, 30, 37, ink, "#7785a1", 3);
+    path("M-19 -36H19L0 -11L19 14H-19L0 -11Z", "#ff243d");
+    rect(-2, 26, 4, 37, "#bfc6d7");
+  } else if (id === 39) {
+    pair(() => path("M0 28L66 -81L41 -73L13 -27L0 -48", white, ink, 3));
+    oval(0, 14, 10, 13, cyan, ink, 3);
+  } else if (id === 67) {
+    pair(() => path("M0 51Q4 -20 59 -76Q61 -17 0 51Z", "#89e06f", ink, 4));
+    oval(0, -18, 12, 21, gold, ink, 4);
+  } else if (id === 62) {
+    pair(() =>
+      path("M0 36L46 -36L36 -79L69 -50L57 -1L0 59", "#c2c9d6", ink, 4),
+    );
+    path("M0 -51L20 -23L0 13L-20 -23Z", accent, ink, 4);
+  } else if ([15, 81].includes(id)) {
     pair(() => path("M4 42L53 -60L43 -90L0 -28Z", ink));
-    if (id === 5) path("M-21 -46H21L-21 19H21Z", red);
+
     if (id === 81) text("DD", 0, -12, 45, red);
   } else if (id >= 76 && id <= 79) {
     oval(0, -16, 32, 39, white, ink, 6);
